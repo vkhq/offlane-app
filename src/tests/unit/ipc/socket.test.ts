@@ -6,7 +6,9 @@
 // run in this process as a development core, on a real Unix socket.
 import assert from 'node:assert/strict';
 import {
+  existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -19,7 +21,7 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { CoreCallError, type CoreClient } from 'offlane-core/client';
-import type { CallContext } from 'offlane-core/dist/core.js';
+import type { CallContext, ToolModules } from 'offlane-core/dist/core.js';
 import { localOwner, ownerKey } from 'offlane-core/shared/core/owner';
 import type { Topic } from 'offlane-core/shared/core/topics';
 import { IPC } from 'offlane-core/shared/ipc';
@@ -468,6 +470,33 @@ describe('events for the page', () => {
   });
 });
 
+/** How large the previews of PREVIEW_TOOL are: more than two pieces. */
+const PREVIEW_BYTES = 20 * 1024 * 1024 + 77;
+const PREVIEW_TOOL = 'preview-tool';
+const previewFile = Buffer.alloc(PREVIEW_BYTES, 'Offlane’s preview, ');
+
+/** The one tool, and another that makes a large preview. */
+function withPreview(): ToolModules {
+  const tools = oneTool();
+  const handler = {
+    options: {},
+    previews: true,
+    run: async (context: {
+      outputPath(suffix: string, ext: string): string;
+      note(text: string): void;
+    }) => {
+      writeFileSync(context.outputPath('-made', 'gif'), previewFile);
+      context.note('A sample.');
+    },
+  };
+  tools.handlers.set(PREVIEW_TOOL, handler as never);
+  tools.options.set(PREVIEW_TOOL, {});
+  tools.names.set(PREVIEW_TOOL, 'Preview Tool');
+  tools.groups.set(PREVIEW_TOOL, 'video');
+  tools.requirements.set(PREVIEW_TOOL, []);
+  return tools;
+}
+
 describe('the released core, over its socket', () => {
   let root: string;
   let data: string;
@@ -509,7 +538,7 @@ describe('the released core, over its socket', () => {
           env: {},
         }),
       electron: () => fakeElectron(path.join(root, 'home')),
-      tools: oneTool,
+      tools: withPreview,
       openLog: () => ({ write: () => {}, close: () => {} }),
       route: () => {},
       life: null,
@@ -683,6 +712,74 @@ describe('the released core, over its socket', () => {
       { id },
     );
     assert.equal(saved.size, piece.byteLength + 3);
+    methods.closeAll();
+  });
+
+  test('a large preview comes whole, and one cancelled between pieces leaves nothing', async () => {
+    const methods = socketMethods({ api: shipped, open: reach });
+    const file = path.join(root, 'film.mp4');
+    writeFileSync(file, 'x');
+    const { token } = await callForPage<{ token: string }>(
+      methods,
+      { id: 4 },
+      'sessions.addFile',
+      { path: file, file: { name: 'film.mp4', size: 1, type: 'video/mp4' } },
+    );
+    const asked: string[] = [];
+    let onPiece = () => {};
+    const pieced = inPieces({
+      has: methods.has,
+      call: async (name, ctx, params) => {
+        const outcome = await methods.call(name, ctx, params);
+        asked.push(name);
+        if (name === 'jobs.previewBytes') onPiece();
+        return outcome;
+      },
+    });
+    const make = (id: string) =>
+      callForPage<{ bytes: Uint8Array; size: number; note?: string }>(
+        pieced,
+        { id: 4 },
+        'jobs.makePreview',
+        {
+          id,
+          toolId: PREVIEW_TOOL,
+          media: { source: 'file', token },
+          values: {},
+          attachments: {},
+        },
+      );
+    const previews = path.join(data, 'previews');
+    const left = () => (existsSync(previews) ? readdirSync(previews) : []);
+
+    const made = await make(randomUUID());
+    assert.equal(made.size, PREVIEW_BYTES);
+    assert.equal(made.note, 'A sample.');
+    // Not compared as one, as a failure would print it all.
+    assert.ok(previewFile.equals(made.bytes));
+    assert.equal(
+      asked.filter((name) => name === 'jobs.previewBytes').length,
+      3,
+    );
+    assert.ok(existsSync(previews));
+    assert.deepEqual(left(), []);
+
+    const id = randomUUID();
+    asked.length = 0;
+    let cancelled: Promise<unknown> | undefined;
+    onPiece = () => {
+      assert.equal(left().length, 1);
+      cancelled ??= callForPage(pieced, { id: 4 }, 'jobs.cancelPreview', {
+        id,
+      });
+    };
+    await assert.rejects(make(id), { message: 'Cancelled' });
+    await cancelled;
+    assert.equal(
+      asked.filter((name) => name === 'jobs.previewBytes').length,
+      1,
+    );
+    assert.deepEqual(left(), []);
     methods.closeAll();
   });
 

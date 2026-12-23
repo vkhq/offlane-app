@@ -4,9 +4,10 @@
 // carries at most 1 MB of JSON, and bytes come back only as one binary
 // frame of at most 16 MB, so a recording's pieces go as base64 text of at
 // most 512 KB each, and a GIF comes back piece by piece from where the last
-// one ended. The page sees no difference: it still sends a piece and gets
-// the whole GIF. A tool's preview comes in its answer, as JSON, and is made
-// bytes again here, so the page is given bytes however the core sent them.
+// one ended, as a tool's preview does once it is made. The page sees no
+// difference: it still sends a piece, and gets the whole GIF or preview. An
+// older core sends a preview in its answer, as JSON, and it is made bytes
+// again here, so the page is given bytes however the core sent them.
 import {
   type CallOutcome,
   type CoreError,
@@ -22,6 +23,9 @@ export const RECORDING_PIECE_BYTES = 512 * 1024;
 
 /** The largest GIF the app plays, as the core says too. */
 export const MAX_GIF_BYTES = 1024 * 1024 * 1024;
+
+/** The largest preview shown, as the core says too. */
+export const MAX_PREVIEW_BYTES = 256 * 1024 * 1024;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -67,26 +71,36 @@ const changed: CoreError = {
   message: 'This GIF couldn’t be read. Try again.',
 };
 
-/** What the core said of one piece of a GIF, checked against what came. */
-type GifPiece = { size: number; start: number; length: number };
+const unreadable: CoreError = {
+  code: errorCodes.failed,
+  message: PREVIEW_UNREADABLE,
+};
+
+/** What the core says of a preview that was stopped, said here of one
+ *  stopped between its pieces. */
+const cancelled: CoreError = { code: errorCodes.failed, message: 'Cancelled' };
+
+/** What the core said of one piece of a file, checked against what came. */
+type FilePiece = { size: number; start: number; length: number };
 
 /**
- * One piece's answer, checked: the whole file's size, within the largest
- * GIF the app plays; where the piece starts, which must be where it was
- * asked from; and how long it is, which must be the bytes that came and
- * must not run past the end. Null if any of that is wrong.
+ * One piece's answer, checked: the whole file's size, at most `most`; where
+ * the piece starts, which must be where it was asked from; and how long it
+ * is, which must be the bytes that came and must not run past the end. Null
+ * if any of that is wrong.
  */
-export function checkGifPiece(
+export function checkPiece(
   result: unknown,
   asked: number,
   bytes: Uint8Array | undefined,
-): GifPiece | null {
+  most: number,
+): FilePiece | null {
   if (!isRecord(result) || result.binary !== true || !bytes) return null;
   const { size, start, length } = result;
   if (
     !Number.isSafeInteger(size) ||
     (size as number) < 0 ||
-    (size as number) > MAX_GIF_BYTES ||
+    (size as number) > most ||
     start !== asked ||
     !Number.isSafeInteger(length) ||
     length !== bytes.byteLength ||
@@ -97,72 +111,137 @@ export function checkGifPiece(
   return { size: size as number, start: asked, length: length as number };
 }
 
-/** A call's context for one piece: the caller's own, with its bytes kept. */
-function pieceContext(ctx: CallContext, keep: (bytes: Uint8Array) => void) {
-  return { ...ctx, binary: keep };
-}
+/** A file the core sends in pieces, and what is said when it can't be put
+ *  together. */
+type PiecedFile = {
+  method: 'jobs.gifBytes' | 'jobs.previewBytes';
+  id: unknown;
+  /** The most bytes it may have. */
+  most: number;
+  /** Its size, where the core has said it already. */
+  size?: number;
+  /** Said when a piece doesn't fit. */
+  wrong: CoreError;
+  /** Whether nobody wants it any more: no further piece is asked for. */
+  stopped?: () => boolean;
+};
 
 /**
- * The whole GIF, asked for piece by piece, each from where the last ended,
- * then handed to the caller's `binary` in one, as the core in this process
- * hands it. A piece that doesn't fit what came before (the file changed
- * while it was read) fails the call rather than give a mix of two files.
+ * The whole file, asked for piece by piece, each from where the last ended.
+ * A piece that doesn't fit what came before (the file changed while it was
+ * read) fails it rather than give a mix of two files.
  */
+async function wholeFile(
+  table: MethodTable,
+  ctx: CallContext,
+  { method, id, most, size, wrong, stopped = () => false }: PiecedFile,
+): Promise<{ whole: Uint8Array } | { error: CoreError }> {
+  let whole: Uint8Array | null = null;
+  let expected = size;
+  let start = 0;
+  for (;;) {
+    let bytes: Uint8Array | undefined;
+    const outcome = await table.call(
+      method,
+      {
+        ...ctx,
+        binary: (sent) => {
+          bytes = sent;
+        },
+      },
+      { id, start },
+    );
+    if (stopped()) return { error: cancelled };
+    if ('error' in outcome) return outcome;
+    const piece = checkPiece(outcome.result, start, bytes, most);
+    if (!piece || piece.size !== (expected ?? piece.size)) {
+      return { error: wrong };
+    }
+    expected = piece.size;
+    whole ??= new Uint8Array(piece.size);
+    if (bytes) whole.set(bytes, start);
+    start += piece.length;
+    if (start >= piece.size) return { whole };
+    // A piece with nothing in it, short of the end, would never finish.
+    if (piece.length === 0) return { error: wrong };
+  }
+}
+
+/** The whole GIF, handed to the caller's `binary` in one, as the core in
+ *  this process hands it. */
 async function wholeGif(
   table: MethodTable,
   ctx: CallContext,
   id: unknown,
 ): Promise<CallOutcome> {
-  let whole: Uint8Array | null = null;
-  let start = 0;
-  for (;;) {
-    let bytes: Uint8Array | undefined;
-    const outcome = await table.call(
-      'jobs.gifBytes',
-      pieceContext(ctx, (sent) => {
-        bytes = sent;
-      }),
-      { id, start },
-    );
-    if ('error' in outcome) return outcome;
-    const piece = checkGifPiece(outcome.result, start, bytes);
-    if (!piece || (whole && whole.byteLength !== piece.size)) {
-      return { error: changed };
-    }
-    whole ??= new Uint8Array(piece.size);
-    if (bytes) whole.set(bytes, start);
-    start += piece.length;
-    if (start >= piece.size) break;
-    // A piece with nothing in it, short of the end, would never finish.
-    if (piece.length === 0) return { error: changed };
-  }
-  ctx.binary?.(whole);
-  return { result: { binary: true, size: whole.byteLength } };
+  const made = await wholeFile(table, ctx, {
+    method: 'jobs.gifBytes',
+    id,
+    most: MAX_GIF_BYTES,
+    wrong: changed,
+  });
+  if ('error' in made) return made;
+  ctx.binary?.(made.whole);
+  return { result: { binary: true, size: made.whole.byteLength } };
 }
 
+/** A preview being made or fetched, and whether it was cancelled or
+ *  replaced since. */
+type PreviewRun = { stopped: boolean };
+
 /**
- * A tool's preview, its bytes as bytes: from its answer, where they came as
- * JSON, or from beside it. One without any fails the call, rather than
- * leave the page to draw what isn't a picture.
+ * A tool's preview, its bytes as bytes: made, then fetched in pieces, or
+ * from the answer itself, where a core too old to send pieces put them as
+ * JSON. One without any fails the call, rather than leave the page to draw
+ * what isn't a picture. Once `run` is stopped no further piece is asked for,
+ * and the answer is that it was cancelled, even if all of it had come.
  */
 async function wholePreview(
   table: MethodTable,
   ctx: CallContext,
-  params: unknown,
+  params: Record<string, unknown>,
+  run: PreviewRun,
 ): Promise<CallOutcome> {
-  let bytes: Uint8Array | undefined;
-  const outcome = await table.call(
-    'jobs.makePreview',
-    pieceContext(ctx, (sent) => {
-      bytes = sent;
-    }),
-    params,
-  );
-  if ('error' in outcome) return outcome;
-  const preview = previewFrom(outcome.result, bytes);
-  return preview
-    ? { result: preview }
-    : { error: { code: errorCodes.failed, message: PREVIEW_UNREADABLE } };
+  const { id } = params;
+  const stopped = () => run.stopped || ctx.signal.aborted;
+  const fetched = async (): Promise<CallOutcome> => {
+    const outcome = await table.call('jobs.makePreview', ctx, {
+      ...params,
+      pieces: true,
+    });
+    if (stopped()) return { error: cancelled };
+    if ('error' in outcome) return outcome;
+    const answer = outcome.result;
+    let sent: Uint8Array | undefined;
+    if (isRecord(answer) && answer.bytes === undefined) {
+      if (typeof answer.size !== 'number') return { error: unreadable };
+      const made = await wholeFile(table, ctx, {
+        method: 'jobs.previewBytes',
+        id,
+        most: MAX_PREVIEW_BYTES,
+        size: answer.size,
+        wrong: unreadable,
+        stopped,
+      });
+      if ('error' in made) return made;
+      sent = made.whole;
+    }
+    const preview = previewFrom(answer, sent);
+    return preview ? { result: preview } : { error: unreadable };
+  };
+  const outcome = await fetched();
+  // The core keeps a preview until its last piece is read, so one given up
+  // here is let go of there. One cancelled or replaced already has been, and
+  // its id may be another's by now.
+  const givenUp =
+    ctx.signal.aborted || ('error' in outcome && outcome.error === unreadable);
+  if (givenUp && !run.stopped) {
+    const { signal } = new AbortController();
+    await table
+      .call('jobs.cancelPreview', { ...ctx, signal }, { id })
+      .catch(() => {});
+  }
+  return outcome;
 }
 
 /**
@@ -172,10 +251,21 @@ async function wholePreview(
  * sent, so the pieces stay in order; the first that fails ends it, as one
  * failed write would. A GIF asked for whole comes back in pieces and is
  * handed on whole. A meeting's piece is cut as a recording's is, each part
- * placed where the last ended. A preview's bytes are made bytes again.
- * Everything else is called as it is.
+ * placed where the last ended. A preview is made, then fetched in pieces;
+ * cancelling it, or making another with its id, stops it between two of
+ * them. Everything else is called as it is.
  */
 export function inPieces(table: MethodTable): MethodTable {
+  /** The previews under way, by the page that asked and their id. An id that
+   *  isn't text names none, and the core refuses it. */
+  const previews = new Map<string, PreviewRun>();
+  const previewKey = (ctx: CallContext, id: unknown) =>
+    `${ctx.owner}|${typeof id === 'string' ? id : ''}`;
+  const stopPreview = (key: string) => {
+    const run = previews.get(key);
+    if (run) run.stopped = true;
+  };
+
   return {
     has: (name) => table.has(name),
     async call(name, ctx, params) {
@@ -219,8 +309,19 @@ export function inPieces(table: MethodTable): MethodTable {
       ) {
         return wholeGif(table, ctx, params.id);
       }
-      if (name === 'jobs.makePreview') {
-        return wholePreview(table, ctx, params);
+      if (name === 'jobs.makePreview' && isRecord(params)) {
+        const key = previewKey(ctx, params.id);
+        stopPreview(key);
+        const run: PreviewRun = { stopped: false };
+        previews.set(key, run);
+        try {
+          return await wholePreview(table, ctx, params, run);
+        } finally {
+          if (previews.get(key) === run) previews.delete(key);
+        }
+      }
+      if (name === 'jobs.cancelPreview' && isRecord(params)) {
+        stopPreview(previewKey(ctx, params.id));
       }
       return table.call(name, ctx, params);
     },

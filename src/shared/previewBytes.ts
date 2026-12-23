@@ -1,8 +1,8 @@
-// A tool's preview as the core's answer carries it. The core reads the file
-// it made as bytes, but an answer is sent as JSON, which writes bytes as a
-// plain object: {"0":71,"1":73,…}. Nothing that draws a picture takes that,
-// so they are made bytes again as the answer comes in, once, and what
-// isn't bytes is refused there. No Electron, Node or React import.
+// A tool's preview as the core's answer carries it. The core sends its bytes
+// apart from the answer, but an older one puts them in it, and an answer is
+// JSON, which writes bytes as a plain object: {"0":71,"1":73,…}. Nothing
+// that draws a picture takes that, so they are made bytes again as the
+// answer comes in, once, and what isn't bytes is refused there. No Electron, Node or React import.
 import type { ToolPreview } from 'offlane-core/shared/tools';
 
 /** Said of an answer that held no bytes. The page says it in words of its
@@ -34,8 +34,8 @@ export function bytesFromJson(value: unknown): Uint8Array | null {
 
 /**
  * The preview in the core's `answer`, its bytes as bytes, or null if it has
- * none. `sent` is the bytes that came beside it, where the core sends them
- * as binary, as it does a finished GIF's.
+ * none. `sent` is the bytes fetched after it, where the core sends them as
+ * binary, as it does a finished GIF's.
  */
 export function previewFrom(
   answer: unknown,

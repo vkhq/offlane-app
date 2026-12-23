@@ -465,6 +465,8 @@ export function registerIpc(deps: IpcDeps): MainIpc {
   });
   // Previews: a tool run on an editor's file without a job, its file
   // handed back as bytes and then deleted (see the core's methods/jobs.ts).
+  // Over the socket it is asked for in pieces, and cancelling stops it
+  // between them too (see ipc/pieces.ts).
   ipcHandle(
     IPC.toolsMakePreview,
     'jobs.makePreview',

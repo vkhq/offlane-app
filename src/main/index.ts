@@ -770,7 +770,8 @@ function overSocket(): AppCore {
       : Promise.reject(new CoreUnreachable('folder'));
   const reachOwn = () => reach(admission);
   const pages = socketMethods({ api, open: () => reach(), log });
-  // A recording's pieces and a GIF's bytes go in pieces the socket takes.
+  // A recording's pieces, a GIF's bytes and a preview's go in pieces the
+  // socket takes.
   const pageMethods = inPieces(pages);
   // The files the core made playable, each served to the page it was
   // made playable for.
