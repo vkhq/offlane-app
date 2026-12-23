@@ -1405,11 +1405,13 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
 
   test('files dragged over the tray are marked by an edge, with no fill under its rows', () => {
     const tray = component('views/EdgeTrayView.tsx');
+    assert.match(tray, /\{dropping && <DropFrame \/>\}/);
+    const frame = /const DropFrame[\s\S]*?className="([^"]*)"/.exec(tray)?.[1];
     assert.match(
-      tray,
-      /dropping \? 'rounded-launcher-snap-css squircle ring-2 ring-launcher-focus-strong ring-inset' : ''/,
+      frame ?? '',
+      /\bring-2 ring-launcher-focus-strong ring-inset$/,
     );
-    assert.doesNotMatch(tray, /dropping \? 'bg-/);
+    assert.doesNotMatch(frame ?? '', /\bbg-/);
   });
 
   test('a key’s hint in a button under the pointer is read as text', () => {

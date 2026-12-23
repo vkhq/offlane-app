@@ -121,6 +121,20 @@ export function TrayRows({
   );
 }
 
+/**
+ * Marks that files held over the tray can be let go of there: an edge, not a
+ * fill, as a fill under every row would take from what each row's text is
+ * read on. It is drawn a little inside the window's edge, so the window's
+ * corner can't cut it, and in the space around the rows. It lies over the
+ * tray, so nothing moves as it comes and goes, and the drag passes through.
+ */
+export const DropFrame = () => (
+  <div
+    aria-hidden
+    className="pointer-events-none absolute inset-1 rounded-launcher-tray-drop-css squircle ring-2 ring-launcher-focus-strong ring-inset"
+  />
+);
+
 export function EdgeTrayView() {
   const [tray, setTray] = useState<Tray | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -179,10 +193,7 @@ export function EdgeTrayView() {
         event.preventDefault();
         window.launcher.edgeTrayDrop([...event.dataTransfer.files]);
       }}
-      // A drop is marked by an edge, not a fill: a fill under every row
-      // would take from what each row's text is read on. The edge has a
-      // window's own corner, so the window's doesn't cut it off.
-      className={`flex h-full flex-col p-2 motion-safe:animate-fade-in ${dropping ? 'rounded-launcher-snap-css squircle ring-2 ring-launcher-focus-strong ring-inset' : ''}`}
+      className="relative flex h-full flex-col p-2 motion-safe:animate-fade-in"
     >
       {rows.length === 0 ? (
         <p
@@ -212,6 +223,7 @@ export function EdgeTrayView() {
           </div>
         </>
       )}
+      {dropping && <DropFrame />}
     </div>
   );
 }

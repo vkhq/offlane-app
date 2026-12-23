@@ -375,9 +375,14 @@
   --radius-launcher-icon-tile: 5px;
   /* A held picture's thumbnail. */
   --radius-launcher-thumb: 4px;
-  /* The snap preview, and the edge round the tray as files are dragged over
-     it: a window's own corner, about. */
+  /* The snap preview: a window's own corner, about. */
   --radius-launcher-snap: 11px;
+  /* The ring in the tray as files are dragged over it. It is drawn 4 points
+     inside the window's edge, so it is whole inside the window's corner,
+     whatever macOS makes that, up to about 24 points; one of 26 only thins
+     its outer edge a little. Beside one of 16 points the two curves run
+     side by side. */
+  --radius-launcher-tray-drop: 12px;
   /* A run's card and a calculation's, and the buttons on a run's card. */
   --radius-launcher-card: 10px;
   --radius-launcher-card-button: 8px;
@@ -414,6 +419,7 @@
   --radius-launcher-icon-tile-css: calc(var(--radius-launcher-icon-tile) * 1.4);
   --radius-launcher-thumb-css: calc(var(--radius-launcher-thumb) * 1.4);
   --radius-launcher-snap-css: calc(var(--radius-launcher-snap) * 1.4);
+  --radius-launcher-tray-drop-css: calc(var(--radius-launcher-tray-drop) * 1.4);
   --radius-launcher-card-css: calc(var(--radius-launcher-card) * 1.4);
   --radius-launcher-card-button-css: calc(
     var(--radius-launcher-card-button) * 1.4
