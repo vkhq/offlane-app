@@ -608,10 +608,13 @@ export function standardTool<O extends Options>(
     // What its files call for (see StandardTool.fit), asked again as they
     // change, until it has first run: from then on its values are what it
     // ran with.
+    // The options put back for want of files (see changeItems) are nothing
+    // it ran with, so the next files are asked about again.
     const fit = config.fit;
+    const fitAgain = useRef(false);
     const fileNames = named.inputs.join('\n');
     useEffect(() => {
-      if (!fit || kept.length > 0) return;
+      if (!fit || (kept.length > 0 && !fitAgain.current)) return;
       const patch = fit(named.inputs, values) ?? {};
       const changed = Object.entries(patch).filter(
         (entry): entry is [string, SettingValue] =>
@@ -794,6 +797,7 @@ export function standardTool<O extends Options>(
           ...(shown && { shown }),
         });
         noteToolJobs(jobs);
+        fitAgain.current = false;
         // What it ran with is what the next new page of it starts from.
         refreshRememberedSettings();
         record(again?.files);
@@ -965,6 +969,7 @@ export function standardTool<O extends Options>(
       if (next.length > 0 || items.length === 0) return;
       startValuesAgain();
       setAttachments({});
+      fitAgain.current = true;
     };
 
     // A drop anywhere on the page, or ⌘V outside a field, adds as the drop

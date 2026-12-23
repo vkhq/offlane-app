@@ -21,6 +21,7 @@ import {
   toolPages,
 } from './toolPages';
 import type { Options, Setting } from 'offlane-core/shared/tools';
+import { markOf } from 'offlane-core/tools/pdf/sign-pdf/work';
 import type { FakeElement } from './fakeEventPage';
 
 /** A file a session keeps, of a kind `tool` takes. */
@@ -231,6 +232,49 @@ describe('a PDF tool with another file in its place starts from it', () => {
   }
 });
 
+test('a PDF moved and chosen again keeps what was placed on it', async () => {
+  const one = desks.find(({ tool }) => tool.id === 'sign-pdf')!;
+  const opened = {
+    state: 'ready',
+    info: {
+      id: 'pdf',
+      name: 'paper.pdf',
+      bytes: 10,
+      version: 1,
+      pages: [{ width: 600, height: 800, turn: 0, label: '1' }],
+      limits: { print: true, copy: true, edit: true },
+      encrypted: 'no',
+    },
+  };
+  answers.open = async () => opened;
+  const tick = { id: 'tick', page: 0, box: [100, 100, 20, 20], kind: 'tick' };
+  const shown = await open(one, newTab(), {
+    items: [fileFor(one)],
+    placed: { mark: markOf('paper.pdf', 10, 1), things: [tick] },
+    name: 'signed',
+  });
+  assert.equal(shown.kept().unsaved, 'paper.pdf');
+  const { placed } = shown.kept();
+  const again = async (file: File) => {
+    await choose(shown.box, 'replace');
+    const [picker] = shown.box
+      .querySelectorAll('input')
+      .filter((input) => input.getAttribute('type') === 'file');
+    Object.assign(picker!, { files: [file] });
+    await fire(picker!, 'change');
+    assert.equal((shown.kept().items as File[])[0], file);
+  };
+  await again(new File(['0123456789'], 'paper.pdf'));
+  assert.deepEqual(shown.kept().placed, placed);
+  assert.equal(shown.kept().name, 'signed');
+  assert.equal(shown.kept().unsaved, 'paper.pdf');
+  // One of the same name that isn't the same file starts over.
+  await again(new File(['another'], 'paper.pdf'));
+  assert.equal(shown.kept().placed, null);
+  assert.equal(shown.kept().name, '');
+  await shown.close();
+});
+
 /** Opens a tool already given a file, as a drop anywhere on it does. */
 const drop = (files: File[]) =>
   fire(page.body, 'drop', {
@@ -311,6 +355,29 @@ describe('the files taken out one by one, and others added', () => {
       await shown.close();
     });
   }
+});
+
+test('files put in place of ones already run are fitted as a new tab’s', async () => {
+  const one = dropped.find(({ tool }) => tool.id === 'convert-spreadsheet')!;
+  const file = () => [new File(['x'], 'sheet.xlsx')];
+  const format = (shown: { kept(): Record<string, unknown> }) =>
+    (shown.kept().values as Record<string, unknown>).format;
+  const as = await open(one, newTab());
+  const start = format(as);
+  await drop(file());
+  const fitted = format(as);
+  assert.notEqual(fitted, start);
+  await as.close();
+  // It has run, and what it ran on is being changed.
+  const shown = await open(one, newTab(), {
+    items: [fileFor(one)],
+    jobs: ['run'],
+    changing: true,
+  });
+  await press(buttons(shown.box, /^Remove (?!All)/)[0]!);
+  await drop(file());
+  assert.equal(format(shown), fitted);
+  await shown.close();
 });
 
 describe('a file dropped on a tool whose editor has one', () => {
