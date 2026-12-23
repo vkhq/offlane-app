@@ -6,6 +6,7 @@ import { LoaderCircle, Maximize2 } from '../components/icons';
 import { PlayButton } from './editorVideo';
 import { GifPlayerModal, GifScrubber, gifTimes, useGif } from './GifView';
 import type { ToolPreviewProps } from './standardTool';
+import { gifPreviewError, gifPreviewTries } from './previewTries';
 import { useToolPreview } from './toolPreview';
 
 /**
@@ -14,13 +15,18 @@ import { useToolPreview } from './toolPreview';
  * GIF saves), looping, with its size, frame count and file size. It is
  * made again once the options rest after a change; the last one stays on
  * show, dimmed, until the next is ready. It opens larger in the GIF player.
+ * One too large to be sent here is shown smaller, or its first seconds, and
+ * says so in place of its size: the GIF saved is still the one chosen.
  */
 export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
-  const { preview, busy, percent, error } = useToolPreview(
+  const { preview, said, busy, percent, ...made } = useToolPreview(
     toolId,
     media,
     values,
+    {},
+    gifPreviewTries(values),
   );
+  const error = gifPreviewError(made.error);
   const canvas = useRef<HTMLCanvasElement>(null);
   const gif = useGif(preview?.bytes ?? null, canvas);
   const { info, index, playing, toggle, seek, stop } = gif;
@@ -99,21 +105,25 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
               <span className="text-ink-faint"> / {clock(times.total)}</span>
             </span>
           </div>
-          <p className="px-1 text-[12px] text-ink-soft tabular-nums">
-            {info.width} × {info.height} px
-            <span className="text-ink-faint"> · </span>
-            {info.frames} frames
-            <span className="text-ink-faint"> · </span>
-            {info.plays === Infinity
-              ? 'Loops'
-              : info.plays === 1
-                ? 'Plays once'
-                : `Plays ${info.plays} times`}
-            <span className="text-ink-faint"> · </span>
-            <span className="font-medium text-ink">
-              {formatBytes(preview.size)}
-            </span>
-          </p>
+          {said ? (
+            <p className="px-1 text-[12px] text-ink-soft">{said}</p>
+          ) : (
+            <p className="px-1 text-[12px] text-ink-soft tabular-nums">
+              {info.width} × {info.height} px
+              <span className="text-ink-faint"> · </span>
+              {info.frames} frames
+              <span className="text-ink-faint"> · </span>
+              {info.plays === Infinity
+                ? 'Loops'
+                : info.plays === 1
+                  ? 'Plays once'
+                  : `Plays ${info.plays} times`}
+              <span className="text-ink-faint"> · </span>
+              <span className="font-medium text-ink">
+                {formatBytes(preview.size)}
+              </span>
+            </p>
+          )}
           {(preview.note || (error && !busy)) && (
             <p role="status" className="px-1 text-[12px] text-ink-soft">
               {error && !busy ? error : preview.note}

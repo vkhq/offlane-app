@@ -4,6 +4,7 @@ import type { SettingValue, ToolPreview } from 'offlane-core/shared/tools';
 import type { MediaRef, SavedFile } from 'offlane-core/shared/types';
 import { savedFileOf } from '../sessions';
 import { mediaKeyOf } from './editorVideo';
+import { firstThatFits, type SmallerTry } from './previewTries';
 
 /** A file chosen for a file option, told apart from another without its
  *  bytes: a saved one by its token, a picked one by what it says of itself. */
@@ -17,6 +18,9 @@ const settle = 500;
 export type ToolPreviewState = {
   /** The latest preview made; kept on show while the next is made. */
   preview: ToolPreview | null;
+  /** How that differs from what will be saved, where it had to be made
+   *  smaller; '' where it is just that. */
+  said: string;
   /** A newer one is being made. */
   busy: boolean;
   /** How far that has got, 0–100, or null while it can't tell. */
@@ -29,17 +33,20 @@ export type ToolPreviewState = {
  * A tool's preview of what it will make from `media` with `values` (see
  * ToolsApi.makePreview), and the file chosen for each file option in
  * `attachments`, made again once they rest after a change, the one being
- * made stopped. Stopped too when the page goes.
+ * made stopped. Stopped too when the page goes. Where it is too large to
+ * send, each of `smaller` is tried in turn.
  */
 export function useToolPreview(
   toolId: string,
   media: MediaRef | null,
   values: Record<string, SettingValue>,
   attachments: Record<string, File | SavedFile> = {},
+  smaller: readonly SmallerTry[] = [],
 ): ToolPreviewState {
   const id = useMemo(() => crypto.randomUUID(), []);
   const [state, setState] = useState<ToolPreviewState>({
     preview: null,
+    said: '',
     busy: false,
     percent: null,
     error: '',
@@ -63,21 +70,31 @@ export function useToolPreview(
           (await savedFileOf(file)).token,
         ]),
       )
-        .then((tokens) => {
-          // Gone or changed while the files were saved: never started.
-          if (!live) throw new Error('Cancelled');
-          return window.tools.makePreview(
-            id,
-            toolId,
-            media,
-            values,
-            Object.fromEntries(tokens),
-          );
-        })
+        .then((tokens) =>
+          firstThatFits(values, smaller, (tried) => {
+            // Gone or changed while the files were saved, or since the one
+            // before was too large: never started.
+            if (!live) throw new Error('Cancelled');
+            setState((current) => ({ ...current, percent: null }));
+            return window.tools.makePreview(
+              id,
+              toolId,
+              media,
+              tried,
+              Object.fromEntries(tokens),
+            );
+          }),
+        )
         .then(
-          (preview) => {
+          ({ made: preview, said }) => {
             if (live)
-              setState({ preview, busy: false, percent: null, error: '' });
+              setState({
+                preview,
+                said,
+                busy: false,
+                percent: null,
+                error: '',
+              });
           },
           (error: unknown) => {
             const message =
