@@ -11,7 +11,9 @@ import type { Tool } from './types';
  * (FlowNode steps joined by FlowLinks) in a column. The tools its results
  * go on to branch out below it, side by side, and theirs below them; once
  * they are wider or taller than the window, the canvas pans. A `wide`
- * column suits a page that edits its file (Trim Video's timeline).
+ * column suits a page that edits its file (Trim Video's timeline): 720 pt,
+ * or in a smaller window all of it but the room kept clear at its sides
+ * (see `side` in Canvas.tsx), as the canvas would cut off the rest.
  */
 export function ToolLayout({
   tool,
@@ -27,7 +29,9 @@ export function ToolLayout({
       <StepsProvider>
         <Canvas>
           <div className="flex flex-col items-center">
-            <div className={`flex flex-col ${wide ? 'w-180' : 'w-132'}`}>
+            <div
+              className={`flex flex-col ${wide ? 'w-180 max-w-[calc(100cqw-6rem)]' : 'w-132'}`}
+            >
               <div className="pb-6 text-center">
                 <h1 className="font-serif text-[26px] leading-tight font-bold">
                   {tool.name}

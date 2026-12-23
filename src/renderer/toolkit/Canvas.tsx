@@ -524,7 +524,8 @@ export function Canvas({ children }: { children: ReactNode }) {
         onPointerDownCapture={onPointerDownCapture}
         onFocus={onFocus}
         style={background}
-        className={`flow-canvas relative flex-1 touch-none overflow-hidden select-none ${
+        // A container, so what is on it can be as wide as it at most.
+        className={`flow-canvas @container relative flex-1 touch-none overflow-hidden select-none ${
           grabbing ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
         }`}
       >

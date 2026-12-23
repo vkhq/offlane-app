@@ -1131,7 +1131,7 @@ export function TrimEditor({
 
         {/* Zooming the timeline in, to set the ends to the frame. */}
         {duration ? (
-          <div className="flex items-center justify-end gap-1 pt-1 text-[12px] text-ink-soft">
+          <div className="flex flex-wrap items-center justify-end gap-1 pt-1 text-[12px] text-ink-soft">
             {zoom > 1 && (
               <button
                 type="button"
