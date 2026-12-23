@@ -363,6 +363,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** The longest method or topic name kept from the description. */
 const MAX_NAME = 64;
 
+/** Where the description keeps the shapes several methods share. */
+const SHARED_SHAPE = '#/$defs/';
+
+/** An answer's shape, found among the shared ones where the description
+ *  only names it. */
+function shapeOf(schema: Record<string, unknown>, result: unknown): unknown {
+  if (!isRecord(result) || typeof result.$ref !== 'string') return result;
+  const { $defs } = schema;
+  const { $ref } = result;
+  if (!isRecord($defs) || !$ref.startsWith(SHARED_SHAPE)) return undefined;
+  const name = $ref.slice(SHARED_SHAPE.length);
+  return Object.hasOwn($defs, name) ? $defs[name] : undefined;
+}
+
 /**
  * Reads the description of the core's API: the methods it has, those whose
  * answer carries bytes, and the topics it tells of. Anything that isn't one
@@ -376,7 +390,7 @@ export function apiOf(schema: unknown): CoreApi {
     for (const [name, method] of Object.entries(schema.methods)) {
       if (name.length > MAX_NAME || !isRecord(method)) continue;
       methods.add(name);
-      const { result } = method;
+      const result = shapeOf(schema, method.result);
       const said = isRecord(result) && isRecord(result.properties);
       const flag = said ? (result.properties as Record<string, unknown>) : {};
       if (isRecord(flag.binary) && flag.binary.const === true) {

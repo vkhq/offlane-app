@@ -93,6 +93,9 @@ describe('what the core’s description offers', () => {
     assert.ok(shipped.methods.has('settings.get'));
     assert.ok(shipped.binary.has('pdf.picture'));
     assert.ok(shipped.binary.has('jobs.gifBytes'));
+    // Its answer's shape is one of those the description shares.
+    assert.ok(shipped.binary.has('jobs.previewBytes'));
+    assert.equal(shipped.binary.has('jobs.makePreview'), false);
     assert.equal(shipped.binary.has('dl.list'), false);
     assert.ok(shipped.topics.has(IPC.toolJobUpdated));
     // What Record Meeting's window is told comes from these.
@@ -117,6 +120,26 @@ describe('what the core’s description offers', () => {
     assert.deepEqual([...api.methods], ['a.ok', 'a.not']);
     assert.deepEqual([...api.binary], ['a.ok']);
     assert.deepEqual([...api.topics], ['x:y']);
+  });
+
+  test('a shared shape is found only where the description has it', () => {
+    const bytes = { properties: { binary: { const: true } } };
+    const api = apiOf({
+      $defs: { Piece: bytes, Words: { properties: {} } },
+      methods: {
+        'a.piece': { result: { $ref: '#/$defs/Piece' } },
+        'a.words': { result: { $ref: '#/$defs/Words' } },
+        'a.gone': { result: { $ref: '#/$defs/toString' } },
+        'a.elsewhere': { result: { $ref: '#/other/Piece' } },
+        'a.number': { result: { $ref: 7 } },
+      },
+    });
+    assert.equal(api.methods.size, 5);
+    assert.deepEqual([...api.binary], ['a.piece']);
+    const none = apiOf({
+      methods: { 'a.piece': { result: { $ref: '#/$defs/Piece' } } },
+    });
+    assert.equal(none.binary.size, 0);
   });
 
   test('the main window follows every event it followed in one process', () => {
