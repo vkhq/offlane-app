@@ -450,35 +450,18 @@ export function startLauncher(deps: LauncherDeps): Launcher {
   // The Top-Edge Tray: files dragged to the top centre of a display are let
   // go of in it, and held there by the core.
   const edgeTray = new EdgeTray({
-    make: (lostKeys) => makeEdgeTrayWindow(dress, lostKeys),
+    make: () => makeEdgeTrayWindow(dress),
     pointer: () => screen.getCursorScreenPoint(),
     display: (point) => {
       const { bounds, workArea } = screen.getDisplayNearestPoint(point);
       return { bounds, workArea };
     },
     dragState: () => launcherNative()?.dragState() ?? null,
-    icon: async (file) =>
-      (await app.getFileIcon(file, { size: 'normal' })).toDataURL(),
-    open: (file) => {
-      shell
-        .openPath(file)
-        .then((problem) => {
-          if (problem)
-            console.warn('[launcher] A held file didn’t open:', problem);
-        })
-        .catch((error: unknown) => {
-          console.warn('[launcher] A held file didn’t open:', error);
-        });
-    },
-    reveal: (file) => {
-      reveal(file).catch((error: unknown) => {
-        console.warn('[launcher] A held file couldn’t be shown:', error);
-      });
-    },
-    dropped: (paths) => link.edgeTrayDropped(paths),
+    add: (paths) => link.edgeTrayAdd(paths),
     remove: (ids) => link.edgeTrayRemove(ids),
     clear: () => link.edgeTrayClear(),
-    send: (ids, toolId) => link.edgeTraySend(ids, toolId),
+    act: (action, ids) => link.edgeTrayAct(action, ids),
+    files: (action, ids) => link.edgeTrayFiles(action, ids),
     recipesFor: async (name) =>
       trayRecipesFor(trayRecipesOf(await link.edgeTrayRecipes()), name),
     runRecipe: (ids, recipeId) => link.edgeTrayRecipe(ids, recipeId),

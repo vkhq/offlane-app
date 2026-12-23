@@ -2,14 +2,32 @@
 // The Top-Edge Tray: files dragged to the top centre of a display (the notch,
 // or the same place on a display without one) are let go of in a tray that
 // opens there, and held until the person drags them out, shares them, sends
-// them to a tool or clears them. The core keeps what the tray holds, by
-// reference, and says whether it is on; the screen watches for the drag,
-// draws the tray and tells the core what was dropped and done. What the
-// core may say, where the hot zone and the tray are, when the tray opens
-// and closes, and what its page may ask are worked out here; no Electron,
-// Node or React imports, so main, the launcher page and the unit tests load
-// it.
-import { fileKindOf } from 'offlane-core/shared/fileKinds';
+// them to a tool or clears them. The core keeps what the tray holds and
+// tells the screen each file by its name, never by its path: what is done
+// with one is asked of the core by its id, which answers with what the
+// screen is to do. The core's messages and types are its own, imported from
+// it, so the two can't come to differ. What the screen takes of the core's
+// word, where the hot zone and the tray are, when the tray opens and
+// closes, and what its page may ask are worked out here; no Electron, Node
+// or React imports, so main, the launcher page and the unit tests load it.
+import type {
+  LauncherMethodName,
+  LauncherTopic,
+} from 'offlane-core/shared/core/launcherApi';
+import {
+  FILE_KINDS,
+  type FileKind,
+  fileKindOf,
+} from 'offlane-core/shared/fileKinds';
+import {
+  type EdgeTrayEntry,
+  type EdgeTrayState,
+  isTrayItemId,
+  isTrayPath,
+  MAX_TRAY_ITEMS,
+} from 'offlane-core/shared/launcher/edgeTray';
+import { MAX_HELD } from 'offlane-core/shared/launcher/held';
+import { LAUNCHER_IPC } from 'offlane-core/shared/launcher/types';
 import {
   HELD_RECIPES,
   recipesForFiles,
@@ -32,193 +50,119 @@ export const EDGE_TRAY_IPC = {
   act: 'launcher:edge-tray-act',
 } as const;
 
-/** What the core tells its screen of the tray (an EdgeTrayState): each time
- *  it changes, and again each time it turns the launcher on, as turning it
- *  off closes the tray and leaves it off. The screen's alone: never sent on
- *  to the panel's page, which would be told the paths. */
-export const EDGE_TRAY_TOPIC = 'launcher:edgeTray';
+/** What the core tells its screen of the tray (an EdgeTrayState), each time
+ *  what it holds changes. The tray's alone: the panel's page has no use for
+ *  it. */
+export const EDGE_TRAY_TOPIC = LAUNCHER_IPC.edgeTray satisfies LauncherTopic;
 
-/** What the core asks of its screen for the tray, as requests on the
- *  screen's topic, and the methods the screen calls back. */
-export const EDGE_TRAY_REQUESTS = {
-  /** `{ request }`: opens the tray where the pointer is, with the keys, as
-   *  a command in the launcher does. */
-  show: 'edgeTrayShow',
-  /** `{ request }`: closes it. */
-  hide: 'edgeTrayHide',
-  /** The tray as it is now, asked as the screen joins. */
-  state: 'launcher.edgeTray',
-  /** Files let go of on it: `{ paths }`. */
-  dropped: 'launcher.edgeTrayDropped',
-  /** Rows taken out of it: `{ ids }`. */
-  remove: 'launcher.edgeTrayRemove',
+/** The core's methods for the tray. */
+export const EDGE_TRAY_METHODS = {
+  /** What it holds now, each file looked for first. */
+  state: 'launcher.edgeTray.state',
+  /** Files let go of on it, by their paths. */
+  add: 'launcher.edgeTray.add',
+  /** Files taken out of it, by their ids. */
+  remove: 'launcher.edgeTray.remove',
   /** Everything taken out of it. */
-  clear: 'launcher.edgeTrayClear',
-  /** Rows sent to a tool: `{ ids, toolId }`, answered with what the screen
-   *  is to do, as any run is. */
-  send: 'launcher.edgeTraySend',
-} as const;
+  clear: 'launcher.edgeTray.clear',
+  /** Something done with its files, by their ids, answered with what the
+   *  screen is to do. */
+  act: 'launcher.edgeTray.act',
+} as const satisfies Record<string, LauncherMethodName>;
 
-/** A tool a held file can be sent to. */
-export interface EdgeTrayTool {
-  id: string;
-  title: string;
-}
-
-/** One file the tray holds, as the core says it. */
-export interface EdgeTrayItem {
-  id: string;
-  /** Its name, as Finder shows it. */
-  name: string;
-  /** Where it is now: main's alone, never its page's. */
-  path: string;
-  /** It was moved or deleted, and couldn't be found again. */
-  missing?: true;
-  /** The tools that take it, in the order offered. */
-  sendTo?: EdgeTrayTool[];
-}
-
-/** The tray, as the core says it. */
-export interface EdgeTrayState {
-  /** Whether the person has it on: only then does a drag open it. */
-  on: boolean;
-  /** What it holds, the oldest first. */
-  items: EdgeTrayItem[];
-}
-
-/** Off and empty: until the core says otherwise, and once it can't. */
-export const EDGE_TRAY_OFF: EdgeTrayState = Object.freeze({
-  on: false,
+/** Holding nothing: until the core says otherwise. */
+export const EDGE_TRAY_EMPTY: EdgeTrayState = Object.freeze({
   items: [],
+  full: false,
 }) as EdgeTrayState;
 
-/** The most files held, dropped at once, and tools offered for one. */
-export const MAX_TRAY_ITEMS = 200;
-export const MAX_TRAY_DROP = 100;
-export const MAX_TRAY_TOOLS = 12;
-const MAX_ID = 64;
+/** The most files let go of on it at once: as many as the core takes, which
+ *  says so itself when the tray can't hold them all. */
+export const MAX_TRAY_DROP = MAX_HELD;
+/** The longest name of a file taken: the core's bound on a whole path. */
+const MAX_FILE_NAME = 1024;
+/** The longest name of a recipe. */
 const MAX_NAME = 255;
-const MAX_TITLE = 80;
-/** As long as a path macOS allows. */
-const MAX_PATH = 1024;
-/** The largest picture of a file sent to the page (a 32-point icon at
- *  twice the size is far less). */
-const MAX_ICON = 64 * 1024;
+/** The longest note of the core's shown. */
+const MAX_NOTE = 200;
+/** How long a note stays. */
+export const TRAY_NOTE_MS = 2_400;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isId = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= MAX_ID;
-
 const isText = (value: unknown, most: number): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= most;
 
-/** A whole path on this Mac: from the root, within what macOS allows, and
- *  with nothing in it that no file's name has. */
-export const isTrayPath = (value: unknown): value is string =>
-  isText(value, MAX_PATH) &&
-  value.startsWith('/') &&
-  !value.includes('\0') &&
-  !value.split('/').includes('..');
-
-function toolsOf(value: unknown): EdgeTrayTool[] | null {
-  if (!Array.isArray(value) || value.length > MAX_TRAY_TOOLS) return null;
-  const tools: EdgeTrayTool[] = [];
-  const seen = new Set<string>();
-  for (const tool of value as unknown[]) {
-    if (!isRecord(tool)) return null;
-    const { id, title } = tool;
-    if (!isId(id) || seen.has(id) || !isText(title, MAX_TITLE)) return null;
-    seen.add(id);
-    tools.push({ id, title });
-  }
-  return tools;
-}
+const isKind = (value: unknown): value is FileKind =>
+  (FILE_KINDS as readonly unknown[]).includes(value);
 
 /**
  * The tray, if `data` is one the screen can draw: every part of its own
- * kind and within bounds, ids unique, and nothing kept that isn't named
- * here. Null for anything else, which then changes nothing.
+ * kind and within the core's bounds, ids unique, and nothing kept that
+ * isn't named here. Null for anything else, which then changes nothing. A
+ * kind of file not known here is drawn as any other file.
  */
 export function edgeTrayStateOf(data: unknown): EdgeTrayState | null {
   if (!isRecord(data)) return null;
-  const { on, items } = data;
-  if (typeof on !== 'boolean') return null;
+  const { items, full } = data;
+  if (typeof full !== 'boolean') return null;
   if (!Array.isArray(items) || items.length > MAX_TRAY_ITEMS) return null;
-  const held: EdgeTrayItem[] = [];
+  const held: EdgeTrayEntry[] = [];
   const seen = new Set<string>();
   for (const item of items as unknown[]) {
     if (!isRecord(item)) return null;
-    const { id, name, path, missing, sendTo } = item;
-    if (!isId(id) || seen.has(id)) return null;
-    if (!isText(name, MAX_NAME) || !isTrayPath(path)) return null;
-    if (missing !== undefined && missing !== true) return null;
-    const tools = sendTo === undefined ? [] : toolsOf(sendTo);
-    if (!tools) return null;
+    const { id, name, kind, folder, added } = item;
+    if (!isTrayItemId(id) || seen.has(id)) return null;
+    if (!isText(name, MAX_FILE_NAME) || !isText(kind, MAX_NAME)) return null;
+    if (typeof folder !== 'boolean') return null;
+    if (!Number.isSafeInteger(added) || (added as number) < 0) return null;
     seen.add(id);
     held.push({
       id,
       name,
-      path,
-      ...(missing && { missing }),
-      // A file that can't be found can't be sent anywhere.
-      ...(tools.length > 0 && !missing && { sendTo: tools }),
+      kind: isKind(kind) ? kind : 'file',
+      folder,
+      added: added as number,
     });
   }
-  return { on, items: held };
+  return { items: held, full };
 }
 
-/** One row of the tray, as its page draws it: never where the file is. */
-export interface EdgeTrayRow {
-  id: string;
-  name: string;
-  missing: boolean;
-  /** The file's icon, as Finder shows it, once main has it. */
-  icon?: string;
+/** What the core says once files were put in the tray (how many, or that it
+ *  is full), if its answer says anything. */
+export function trayNoteOf(answer: unknown): string | null {
+  if (!isRecord(answer) || typeof answer.note !== 'string') return null;
+  return answer.note.trim().slice(0, MAX_NOTE) || null;
 }
+
+/** One row of the tray, as its page draws it. */
+export type EdgeTrayRow = Pick<
+  EdgeTrayEntry,
+  'id' | 'name' | 'kind' | 'folder'
+>;
 
 /** What the tray's page draws. */
 export interface EdgeTrayView {
   rows: EdgeTrayRow[];
-  /** It was opened from the launcher, and has the keys. */
-  keys: boolean;
+  /** What was just said of files put in it, for a moment. */
+  note?: string;
 }
 
-/** The tray's page's rows, from what the core said and the icons main has
- *  found: names and pictures only. */
-export function edgeTrayRows(
-  state: EdgeTrayState,
-  icons: ReadonlyMap<string, string>,
-): EdgeTrayRow[] {
-  return state.items.map(({ id, name, path, missing }) => {
-    const icon = missing ? undefined : icons.get(path);
-    return {
-      id,
-      name,
-      missing: missing === true,
-      ...(icon !== undefined && { icon }),
-    };
-  });
-}
-
-/** Whether a picture main made may go to the page: a PNG, as a data URL,
- *  and not a large one. */
-export const isTrayIcon = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.startsWith('data:image/png;base64,') &&
-  value.length <= MAX_ICON;
+/** The tray's page's rows, from what the core said. */
+export const edgeTrayRows = (state: EdgeTrayState): EdgeTrayRow[] =>
+  state.items.map(({ id, name, kind, folder }) => ({ id, name, kind, folder }));
 
 /**
  * The paths the tray's preload says were let go of on it, which are
- * untrusted: whole paths only, each once, and not too many. Null for
- * anything else, and for none at all.
+ * untrusted: each once, and not too many. One the tray can't keep is left
+ * out, as the core leaves it out. Null for anything else, and for none at
+ * all.
  */
 export function droppedPathsOf(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
-  if (value.length > MAX_TRAY_DROP) return null;
-  if (!value.every(isTrayPath)) return null;
-  return [...new Set(value as string[])];
+  if (!Array.isArray(value) || value.length > MAX_TRAY_DROP) return null;
+  const paths = [...new Set((value as unknown[]).filter(isTrayPath))];
+  return paths.length > 0 ? paths : null;
 }
 
 /** What the tray's page may ask, by rows it shows. */
@@ -232,48 +176,33 @@ export type EdgeTrayAct =
   /** Takes rows out of the tray. */
   | { do: 'remove'; ids: string[] }
   /** Takes everything out. */
-  | { do: 'clear' }
-  /** Closes the tray: Esc. */
-  | { do: 'hide' };
+  | { do: 'clear' };
 
 /**
  * What the tray's page asked, which is untrusted, as main takes it: only
- * of rows the tray shows now, and only a file that can be found for what
- * needs one. Null for anything else.
+ * of rows the tray shows now. Null for anything else.
  */
 export function edgeTrayActOf(
   value: unknown,
   state: EdgeTrayState,
 ): EdgeTrayAct | null {
   if (!isRecord(value)) return null;
-  const byId = new Map(state.items.map((item) => [item.id, item]));
-  const found = (id: unknown) =>
-    isId(id) && byId.has(id) && byId.get(id)?.missing !== true;
-  const shown = (id: unknown) => isId(id) && byId.has(id);
-  const someOf = (ids: unknown, each: (id: unknown) => boolean) =>
-    Array.isArray(ids) &&
-    ids.length > 0 &&
-    ids.length <= MAX_TRAY_ITEMS &&
-    ids.every(each)
-      ? [...new Set(ids as string[])]
-      : null;
+  const held = new Set<unknown>(state.items.map(({ id }) => id));
+  const { id, ids } = value;
   switch (value.do) {
     case 'open':
-      return found(value.id) ? { do: 'open', id: value.id as string } : null;
     case 'menu':
-      return shown(value.id) ? { do: 'menu', id: value.id as string } : null;
-    case 'dragOut': {
-      const ids = someOf(value.ids, found);
-      return ids && { do: 'dragOut', ids };
-    }
-    case 'remove': {
-      const ids = someOf(value.ids, shown);
-      return ids && { do: 'remove', ids };
-    }
+      return held.has(id) ? { do: value.do, id: id as string } : null;
+    case 'dragOut':
+    case 'remove':
+      return Array.isArray(ids) &&
+        ids.length > 0 &&
+        ids.length <= MAX_TRAY_ITEMS &&
+        ids.every((one) => held.has(one))
+        ? { do: value.do, ids: [...new Set(ids as string[])] }
+        : null;
     case 'clear':
-      return state.items.length > 0 ? { do: 'clear' } : null;
-    case 'hide':
-      return { do: 'hide' };
+      return held.size > 0 ? { do: 'clear' } : null;
     default:
       return null;
   }
@@ -283,25 +212,18 @@ export function edgeTrayActOf(
 export interface EdgeTrayChoice {
   id: string;
   label: string;
-  enabled: boolean;
-  /** Its own menu, for Send To. */
+  /** Its own menu, for Run Recipe. */
   submenu?: EdgeTrayChoice[];
 }
 
-/** The ids of a row's menu that aren't a tool's. */
+/** The ids of a row's menu that aren't a recipe's. */
 export const TRAY_CHOICE = {
   open: 'open',
   reveal: 'reveal',
   share: 'share',
+  tool: 'tool',
   remove: 'remove',
 } as const;
-
-/** The id of a Send To choice, by its tool. */
-export const sendChoice = (toolId: string) => `send:${toolId}`;
-
-/** The tool a choice sends to, if it is a Send To one. */
-export const toolOfChoice = (choice: string): string | null =>
-  choice.startsWith('send:') ? choice.slice('send:'.length) || null : null;
 
 /** The id of a Run Recipe choice, by its recipe. */
 export const recipeChoice = (recipeId: string) => `recipe:${recipeId}`;
@@ -378,44 +300,30 @@ export function trayRecipesFor(
     .map(({ id, name: title }) => ({ id, name: title }));
 }
 
-/** A row's menu: what can be done with a file that can be found, and only
- *  Remove from Tray for one that can't. Run Recipe is there only where the
- *  person has a recipe that takes the file. */
+/** A row's menu. Send to a Tool holds the file in the launcher, which shows
+ *  with the tools for it, as a capture card's does. Run Recipe is there
+ *  only where the person has a recipe that takes the file. */
 export function edgeTrayMenu(
-  item: EdgeTrayItem,
   recipes: readonly TrayRecipe[] = [],
 ): EdgeTrayChoice[] {
-  const here = item.missing !== true;
-  const tools = item.sendTo ?? [];
   return [
-    { id: TRAY_CHOICE.open, label: 'Open', enabled: here },
-    { id: TRAY_CHOICE.reveal, label: 'Show in Finder', enabled: here },
-    { id: TRAY_CHOICE.share, label: 'Share…', enabled: here },
-    {
-      id: 'send',
-      label: 'Send To',
-      enabled: here && tools.length > 0,
-      submenu: tools.map((tool) => ({
-        id: sendChoice(tool.id),
-        label: tool.title,
-        enabled: here,
-      })),
-    },
-    ...(here && recipes.length > 0
+    { id: TRAY_CHOICE.open, label: 'Open' },
+    { id: TRAY_CHOICE.reveal, label: 'Show in Finder' },
+    { id: TRAY_CHOICE.share, label: 'Share…' },
+    { id: TRAY_CHOICE.tool, label: 'Send to a Tool' },
+    ...(recipes.length > 0
       ? [
           {
             id: 'recipes',
             label: 'Run Recipe',
-            enabled: true,
             submenu: recipes.map((recipe) => ({
               id: recipeChoice(recipe.id),
               label: recipe.name,
-              enabled: true,
             })),
           },
         ]
       : []),
-    { id: TRAY_CHOICE.remove, label: 'Remove from Tray', enabled: true },
+    { id: TRAY_CHOICE.remove, label: 'Remove from Tray' },
   ];
 }
 
@@ -531,8 +439,8 @@ export interface TrayLook extends DragLook {
   tray: TrayRect | null;
   /** How many files it holds. */
   count: number;
-  /** Something keeps it open, whatever the pointer does: its menu, a drag
-   *  out of it, or the keys it was opened with. */
+  /** Something keeps it open, whatever the pointer does: its menu, or a
+   *  drag out of it. */
   held: boolean;
 }
 
@@ -603,27 +511,5 @@ export class EdgeTrayWatch {
     this.zoneSince = null;
     this.awaySince = null;
     return 'open';
-  }
-}
-
-/** What the tray's page does with a key, while it has them: ↑ and ↓ move,
- *  ↵ opens, ⌫ takes the row out, Esc closes. Null for any other key. */
-export function trayKeyOf(
-  key: string,
-): 'up' | 'down' | 'open' | 'remove' | 'hide' | null {
-  switch (key) {
-    case 'ArrowUp':
-      return 'up';
-    case 'ArrowDown':
-      return 'down';
-    case 'Enter':
-      return 'open';
-    case 'Backspace':
-    case 'Delete':
-      return 'remove';
-    case 'Escape':
-      return 'hide';
-    default:
-      return null;
   }
 }

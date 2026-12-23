@@ -41,6 +41,7 @@ import { type Principal, scopesFor } from 'offlane-core/shared/core/principal';
 import { APP_OPEN_TOPIC, type Topic } from 'offlane-core/shared/core/topics';
 import type { IpcResult } from 'offlane-core/shared/ipc';
 import type { CallContext } from 'offlane-core/dist/core.js';
+import { EDGE_TRAY_TOPIC } from '../../shared/launcher/edgeTray';
 import { failed } from './errors';
 import {
   isUnder,
@@ -395,9 +396,14 @@ export function apiOf(schema: unknown): CoreApi {
  * Topics of the core's that main follows itself, and never hands a page,
  * though a page's channel has the same name: the core's `app:open` asks the
  * app to show its window or open a link or files, while the main window's
- * `app:open` is main asking it to open a page.
+ * `app:open` is main asking it to open a page. What the Top-Edge Tray holds
+ * is for the tray, which main draws: handed to the panel's page instead, it
+ * would never reach it.
  */
-const MAINS_OWN: ReadonlySet<string> = new Set([APP_OPEN_TOPIC]);
+const MAINS_OWN: ReadonlySet<string> = new Set([
+  APP_OPEN_TOPIC,
+  EDGE_TRAY_TOPIC,
+]);
 
 /**
  * The topics one page follows that the core tells of, under the channel

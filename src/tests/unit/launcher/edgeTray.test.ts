@@ -7,26 +7,39 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 
 import {
+  launcherMethodNames,
+  launcherTopicNames,
+} from 'offlane-core/shared/core/launcherApi';
+import { FILE_KINDS } from 'offlane-core/shared/fileKinds';
+import {
+  addedNote,
+  type EdgeTrayItem,
+  type EdgeTrayState,
+  MAX_TRAY_ITEMS,
+  trayState,
+} from 'offlane-core/shared/launcher/edgeTray';
+
+import {
   EdgeTray,
   RECIPES_WAIT_MS,
   type EdgeTrayDeps,
   type EdgeTrayWindow,
 } from '../../../main/launcher/screen/edgeTray';
 import {
-  EDGE_TRAY_OFF,
+  EDGE_TRAY_EMPTY,
+  EDGE_TRAY_METHODS,
+  EDGE_TRAY_TOPIC,
   type EdgeTrayChoice,
-  type EdgeTrayState,
   type EdgeTrayView,
   EdgeTrayWatch,
   MAX_TRAY_DROP,
-  MAX_TRAY_ITEMS,
-  MAX_TRAY_TOOLS,
   MENU_BAR,
   NOTCH_WIDTH,
   TRAY_FOOT,
   TRAY_HOVER_MS,
   TRAY_IDLE_TICK_MS,
   TRAY_LEAVE_MS,
+  TRAY_NOTE_MS,
   TRAY_PAD,
   TRAY_ROW,
   TRAY_ROWS,
@@ -41,16 +54,12 @@ import {
   edgeTrayRows,
   edgeTrayStateOf,
   isIn,
-  isTrayIcon,
-  isTrayPath,
   menuBarHeight,
   recipeChoice,
   recipeOfChoice,
-  sendChoice,
   TRAY_RECIPES,
-  toolOfChoice,
   trayBounds,
-  trayKeyOf,
+  trayNoteOf,
   trayRecipesFor,
   trayRecipesOf,
   trayZone,
@@ -72,42 +81,102 @@ const HIDDEN_BAR: TrayDisplay = {
   workArea: { x: 0, y: 0, width: 1440, height: 900 },
 };
 
-const PDF = {
-  id: 'a',
-  name: 'Report.pdf',
-  path: '/Users/a/Documents/Report.pdf',
-  sendTo: [{ id: 'compress-pdf', title: 'Compress PDF' }],
-};
-const MOVIE = { id: 'b', name: 'Clip.mov', path: '/Users/a/Movies/Clip.mov' };
-const GONE = {
-  id: 'c',
-  name: 'Old.txt',
-  path: '/Users/a/Old.txt',
-  missing: true as const,
-};
+/** A file as the core keeps it. */
+const kept = (id: string, path: string, folder = false): EdgeTrayItem => ({
+  id,
+  path,
+  folder,
+  added: 1_700_000_000_000,
+  dev: '16777234',
+  ino: `${path.length}${id.charCodeAt(0)}`,
+});
 
-const holding = (...items: EdgeTrayState['items']): EdgeTrayState => ({
-  on: true,
-  items,
+const PDF = kept('a', '/Users/a/Documents/Report.pdf');
+const MOVIE = kept('b', '/Users/a/Movies/Clip.mov');
+const WORK = kept('c', '/Users/a/Work', true);
+
+/** The tray holding these, as the core itself says it. */
+const holding = (...items: EdgeTrayItem[]): EdgeTrayState => trayState(items);
+
+/** An answer as it comes over the core's connection. */
+const sent = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+describe('the core’s own word of the tray', () => {
+  test('every row the core tells is read, as it is', () => {
+    const items = [
+      PDF,
+      MOVIE,
+      WORK,
+      kept('d', '/Users/a/Song.mp3'),
+      kept('e', '/Users/a/Photo.HEIC'),
+      kept('f', '/Users/a/Notes.docx'),
+      kept('g', '/Users/a/archive'),
+      kept('A_-9'.repeat(8), `/Users/a/${'n'.repeat(255)}`),
+    ];
+    const state = edgeTrayStateOf(sent(trayState(items)));
+    assert.deepEqual(state, trayState(items));
+    assert.equal(edgeTrayRows(state!).length, items.length);
+  });
+
+  test('so is a full one, and an empty one', () => {
+    const full = Array.from({ length: MAX_TRAY_ITEMS }, (_, i) =>
+      kept(`m${i}`, `/Users/a/${i}.mov`),
+    );
+    const state = edgeTrayStateOf(sent(trayState(full)));
+    assert.equal(state?.items.length, MAX_TRAY_ITEMS);
+    assert.equal(state?.full, true);
+    assert.deepEqual(edgeTrayStateOf(sent(trayState([]))), EDGE_TRAY_EMPTY);
+  });
+
+  test('its topic and every method used are the core’s', () => {
+    assert.ok(launcherTopicNames.includes(EDGE_TRAY_TOPIC));
+    for (const method of Object.values(EDGE_TRAY_METHODS)) {
+      assert.ok(launcherMethodNames.includes(method), method);
+    }
+  });
+
+  test('its note of files added is read, and nothing else is one', () => {
+    for (const [added, left] of [
+      [1, 0],
+      [3, 0],
+      [0, 2],
+    ]) {
+      const note = addedNote(added, left);
+      assert.ok(note);
+      assert.equal(trayNoteOf(sent({ ...holding(PDF), note })), note);
+    }
+    for (const answer of [
+      holding(PDF),
+      { note: 7 },
+      { note: ' ' },
+      null,
+      'a',
+    ]) {
+      assert.equal(trayNoteOf(answer), null);
+    }
+    assert.equal(trayNoteOf({ note: 'a'.repeat(5000) })?.length, 200);
+  });
 });
 
 describe('what the core may say of the tray', () => {
+  const [entry] = holding(PDF).items;
+  const saying = (...items: unknown[]) => ({ items, full: false });
+
   test('a tray is taken with what it names, and nothing else', () => {
     assert.deepEqual(
       edgeTrayStateOf({
-        on: true,
-        items: [{ ...PDF, size: 12, sendTo: [{ ...PDF.sendTo[0], x: 1 }] }],
+        ...saying({ ...entry, path: PDF.path, size: 12 }),
         extra: 'kept?',
       }),
       holding(PDF),
     );
-    assert.deepEqual(edgeTrayStateOf({ on: false, items: [] }), EDGE_TRAY_OFF);
   });
 
-  test('a file that can’t be found is kept, and offered to no tool', () => {
-    assert.deepEqual(
-      edgeTrayStateOf(holding({ ...GONE, sendTo: PDF.sendTo })),
-      holding(GONE),
+  test('a kind of file not known here is any other file', () => {
+    assert.ok(!(FILE_KINDS as readonly string[]).includes('hologram'));
+    assert.equal(
+      edgeTrayStateOf(saying({ ...entry, kind: 'hologram' }))?.items[0].kind,
+      'file',
     );
   });
 
@@ -116,76 +185,39 @@ describe('what the core may say of the tray', () => {
       null,
       [],
       { items: [] },
-      { on: 'yes', items: [] },
-      { on: true },
-      holding(PDF, PDF),
-      holding({ ...PDF, id: '' }),
-      holding({ ...PDF, name: '' }),
-      holding({ ...PDF, path: 'Documents/Report.pdf' }),
-      holding({ ...PDF, path: '/Users/a/../b/Report.pdf' }),
-      holding({ ...PDF, path: '/Users/a/Re\0port.pdf' }),
-      { on: true, items: [{ ...PDF, missing: false }] },
-      { on: true, items: [{ ...PDF, sendTo: 'compress-pdf' }] },
-      holding({ ...PDF, sendTo: [PDF.sendTo[0], PDF.sendTo[0]] }),
-      holding({
-        ...PDF,
-        sendTo: Array.from({ length: MAX_TRAY_TOOLS + 1 }, (_, i) => ({
-          id: `t${i}`,
-          title: `Tool ${i}`,
-        })),
-      }),
-      {
-        on: true,
-        items: Array.from({ length: MAX_TRAY_ITEMS + 1 }, (_, i) => ({
-          ...MOVIE,
+      { items: [], full: 'no' },
+      { full: false },
+      saying(entry, entry),
+      saying(null),
+      saying({ ...entry, id: '' }),
+      saying({ ...entry, id: '../a' }),
+      saying({ ...entry, id: 'a'.repeat(33) }),
+      saying({ ...entry, name: '' }),
+      saying({ ...entry, name: 'a'.repeat(1025) }),
+      saying({ ...entry, kind: 7 }),
+      saying({ ...entry, folder: 'no' }),
+      saying({ ...entry, added: -1 }),
+      saying({ ...entry, added: 1.5 }),
+      saying(
+        ...Array.from({ length: MAX_TRAY_ITEMS + 1 }, (_, i) => ({
+          ...entry,
           id: `m${i}`,
         })),
-      },
+      ),
     ];
     for (const data of refused) {
       assert.equal(edgeTrayStateOf(data), null, JSON.stringify(data));
     }
   });
-
-  test('whole paths only', () => {
-    assert.equal(isTrayPath('/Users/a/one.pdf'), true);
-    assert.equal(isTrayPath('/Users/a/..hidden'), true);
-    assert.equal(isTrayPath('one.pdf'), false);
-    assert.equal(isTrayPath('/Users/a/../b'), false);
-    assert.equal(isTrayPath(`/${'a'.repeat(1024)}`), false);
-    assert.equal(isTrayPath(42), false);
-  });
 });
 
 describe('what the tray’s page is told', () => {
-  test('names and icons, never where a file is', () => {
-    const icons = new Map([
-      [PDF.path, 'data:image/png;base64,AAAA'],
-      [GONE.path, 'data:image/png;base64,BBBB'],
+  test('each file’s name and kind, and whether it is a folder', () => {
+    assert.deepEqual(edgeTrayRows(holding(PDF, MOVIE, WORK)), [
+      { id: 'a', name: 'Report.pdf', kind: 'pdf', folder: false },
+      { id: 'b', name: 'Clip.mov', kind: 'video', folder: false },
+      { id: 'c', name: 'Work', kind: 'file', folder: true },
     ]);
-    const rows = edgeTrayRows(holding(PDF, MOVIE, GONE), icons);
-    assert.deepEqual(rows, [
-      {
-        id: 'a',
-        name: 'Report.pdf',
-        missing: false,
-        icon: 'data:image/png;base64,AAAA',
-      },
-      { id: 'b', name: 'Clip.mov', missing: false },
-      { id: 'c', name: 'Old.txt', missing: true },
-    ]);
-    assert.ok(!JSON.stringify(rows).includes('/Users/'));
-  });
-
-  test('only a small PNG goes as an icon', () => {
-    assert.equal(isTrayIcon('data:image/png;base64,AAAA'), true);
-    assert.equal(isTrayIcon('data:image/svg+xml;base64,AAAA'), false);
-    assert.equal(isTrayIcon('file:///Users/a/icon.png'), false);
-    assert.equal(
-      isTrayIcon(`data:image/png;base64,${'A'.repeat(70_000)}`),
-      false,
-    );
-    assert.equal(isTrayIcon(null), false);
   });
 });
 
@@ -199,7 +231,7 @@ describe('what the tray’s page may send', () => {
       [],
       'one.pdf',
       ['one.pdf'],
-      ['/a/one.pdf', 7],
+      [7],
       ['/a/../etc/passwd'],
       Array.from({ length: MAX_TRAY_DROP + 1 }, (_, i) => `/a/${i}`),
     ]) {
@@ -207,9 +239,24 @@ describe('what the tray’s page may send', () => {
     }
   });
 
-  test('it asks only of rows it shows, and only of files that are there', () => {
-    const state = holding(PDF, GONE);
-    assert.deepEqual(edgeTrayActOf({ do: 'open', id: 'a' }, state), {
+  test('one the tray can’t keep is left out, and the rest are taken', () => {
+    assert.deepEqual(
+      droppedPathsOf(['/a/one.pdf', '/a/Icon\r', 7, '/a/../b', 'c']),
+      ['/a/one.pdf'],
+    );
+  });
+
+  test('more than the tray holds is the core’s to answer', () => {
+    const many = Array.from(
+      { length: MAX_TRAY_ITEMS + 1 },
+      (_, i) => `/a/${i}`,
+    );
+    assert.equal(droppedPathsOf(many)?.length, many.length);
+  });
+
+  test('it asks only of rows it shows', () => {
+    const state = holding(PDF, WORK);
+    assert.deepEqual(edgeTrayActOf({ do: 'open', id: 'a', x: 1 }, state), {
       do: 'open',
       id: 'a',
     });
@@ -217,7 +264,6 @@ describe('what the tray’s page may send', () => {
       do: 'dragOut',
       ids: ['a'],
     });
-    // A file that can't be found can still be taken out, and has a menu.
     assert.deepEqual(edgeTrayActOf({ do: 'remove', ids: ['c'] }, state), {
       do: 'remove',
       ids: ['c'],
@@ -227,16 +273,14 @@ describe('what the tray’s page may send', () => {
       id: 'c',
     });
     assert.deepEqual(edgeTrayActOf({ do: 'clear' }, state), { do: 'clear' });
-    assert.deepEqual(edgeTrayActOf({ do: 'hide' }, EDGE_TRAY_OFF), {
-      do: 'hide',
-    });
     for (const value of [
-      { do: 'open', id: 'c' },
       { do: 'open', id: 'z' },
-      { do: 'dragOut', ids: ['a', 'c'] },
+      { do: 'open' },
+      { do: 'dragOut', ids: ['a', 'z'] },
       { do: 'dragOut', ids: [] },
       { do: 'remove', ids: ['z'] },
       { do: 'remove', ids: 'a' },
+      { do: 'remove', ids: Array.from({ length: 101 }, () => 'a') },
       { do: 'menu', id: 7 },
       { do: 'delete', ids: ['a'] },
       { do: 'open', path: PDF.path },
@@ -248,86 +292,40 @@ describe('what the tray’s page may send', () => {
     // Nothing to clear.
     assert.equal(edgeTrayActOf({ do: 'clear' }, holding()), null);
   });
-
-  test('its keys', () => {
-    assert.equal(trayKeyOf('ArrowUp'), 'up');
-    assert.equal(trayKeyOf('ArrowDown'), 'down');
-    assert.equal(trayKeyOf('Enter'), 'open');
-    assert.equal(trayKeyOf('Backspace'), 'remove');
-    assert.equal(trayKeyOf('Delete'), 'remove');
-    assert.equal(trayKeyOf('Escape'), 'hide');
-    assert.equal(trayKeyOf('a'), null);
-  });
 });
 
 describe('a row’s menu', () => {
   const labels = (choices: EdgeTrayChoice[]) =>
-    choices.map(({ label, enabled }) => `${label}${enabled ? '' : ' (off)'}`);
+    choices.map(({ label }) => label);
 
-  test('a file that is there can be opened, shown, shared and sent', () => {
-    const menu = edgeTrayMenu(PDF);
-    assert.deepEqual(labels(menu), [
+  test('a file can be opened, shown, shared, sent and taken out', () => {
+    assert.deepEqual(labels(edgeTrayMenu()), [
       'Open',
       'Show in Finder',
       'Share…',
-      'Send To',
-      'Remove from Tray',
-    ]);
-    assert.deepEqual(menu[3].submenu, [
-      { id: sendChoice('compress-pdf'), label: 'Compress PDF', enabled: true },
-    ]);
-    assert.equal(toolOfChoice(sendChoice('compress-pdf')), 'compress-pdf');
-    assert.equal(toolOfChoice('open'), null);
-    assert.equal(toolOfChoice('send:'), null);
-  });
-
-  test('with no tool for it, Send To is off', () => {
-    assert.deepEqual(labels(edgeTrayMenu(MOVIE)), [
-      'Open',
-      'Show in Finder',
-      'Share…',
-      'Send To (off)',
-      'Remove from Tray',
-    ]);
-  });
-
-  test('one that can’t be found can only be taken out', () => {
-    assert.deepEqual(labels(edgeTrayMenu(GONE)), [
-      'Open (off)',
-      'Show in Finder (off)',
-      'Share… (off)',
-      'Send To (off)',
+      'Send to a Tool',
       'Remove from Tray',
     ]);
   });
 
   test('the recipes that take a file are offered under Run Recipe', () => {
-    const menu = edgeTrayMenu(PDF, [{ id: SMALL_PDF, name: 'PDF to Send' }]);
+    const menu = edgeTrayMenu([{ id: SMALL_PDF, name: 'PDF to Send' }]);
     assert.deepEqual(labels(menu), [
       'Open',
       'Show in Finder',
       'Share…',
-      'Send To',
+      'Send to a Tool',
       'Run Recipe',
       'Remove from Tray',
     ]);
     assert.deepEqual(menu[4].submenu, [
-      { id: recipeChoice(SMALL_PDF), label: 'PDF to Send', enabled: true },
+      { id: recipeChoice(SMALL_PDF), label: 'PDF to Send' },
     ]);
     assert.equal(recipeOfChoice(recipeChoice(SMALL_PDF)), SMALL_PDF);
     // Only a recipe's id is one: nothing else is run.
     assert.equal(recipeOfChoice('recipe:'), null);
     assert.equal(recipeOfChoice('recipe:../../x'), null);
-    assert.equal(recipeOfChoice(sendChoice('compress-pdf')), null);
-  });
-
-  test('with no recipe for it, or the file gone, there is no Run Recipe', () => {
-    assert.ok(!labels(edgeTrayMenu(MOVIE, [])).includes('Run Recipe'));
-    assert.ok(
-      !labels(edgeTrayMenu(GONE, [{ id: SMALL_PDF, name: 'Any' }])).includes(
-        'Run Recipe',
-      ),
-    );
+    assert.equal(recipeOfChoice('tool'), null);
   });
 });
 
@@ -595,7 +593,7 @@ describe('when the tray opens and closes', () => {
     assert.equal(watch.look(look({ ms: 300 + TRAY_LEAVE_MS, tray })), 'close');
   });
 
-  test('held open (its menu, a drag out of it, its keys), it stays', () => {
+  test('held open (its menu, a drag out of it), it stays', () => {
     const watch = new EdgeTrayWatch();
     for (let ms = 0; ms < TRAY_LEAVE_MS * 3; ms += 100) {
       assert.equal(watch.look(look({ ms, tray, held: true })), null);
@@ -616,9 +614,9 @@ class FakeWindow implements EdgeTrayWindow {
   readonly pageId = 9;
   bounds: unknown = null;
   views: (EdgeTrayView | null)[] = [];
-  shown: boolean | null = null;
+  shown = false;
   destroyed = false;
-  dragged: string[][] = [];
+  dragged: { paths: string[]; still: () => boolean }[] = [];
   menus: {
     choices: EdgeTrayChoice[];
     picked: (id: string) => void;
@@ -631,17 +629,17 @@ class FakeWindow implements EdgeTrayWindow {
   send(view: EdgeTrayView | null) {
     this.views.push(view);
   }
-  show(keys: boolean) {
-    this.shown = keys;
+  show() {
+    this.shown = true;
   }
   hide() {
-    this.shown = null;
+    this.shown = false;
   }
   destroy() {
     this.destroyed = true;
   }
-  dragOut(paths: string[]) {
-    this.dragged.push(paths);
+  dragOut(paths: string[], still: () => boolean) {
+    this.dragged.push({ paths, still });
   }
   menu(
     choices: EdgeTrayChoice[],
@@ -662,14 +660,12 @@ class FakeWindow implements EdgeTrayWindow {
 function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
   const told: string[] = [];
   const windows: FakeWindow[] = [];
-  let lostKeys = () => {};
   let clock = 0;
   const timers: { fn: () => void; at: number; stopped: boolean }[] = [];
   const drag = { buttons: 0, dragCount: 0 };
   let pointer = { x: 700, y: 500 };
   const tray = new EdgeTray({
-    make: (lost) => {
-      lostKeys = lost;
+    make: () => {
       const window = new FakeWindow();
       windows.push(window);
       return window;
@@ -677,14 +673,19 @@ function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
     pointer: () => pointer,
     display: () => NOTCHED,
     dragState: () => ({ ...drag }),
-    icon: async (path) =>
-      path.endsWith('.pdf') ? 'data:image/png;base64,UERG' : null,
-    open: (path) => void told.push(`open:${path}`),
-    reveal: (path) => void told.push(`reveal:${path}`),
-    dropped: (paths) => void told.push(`dropped:${paths.join(',')}`),
+    add: async (paths) => {
+      told.push(`add:${paths.join(',')}`);
+      return addedNote(paths.length, 0);
+    },
     remove: (ids) => void told.push(`remove:${ids.join(',')}`),
     clear: () => void told.push('clear'),
-    send: (ids, toolId) => void told.push(`send:${ids.join(',')}:${toolId}`),
+    act: (action, ids) => void told.push(`${action}:${ids.join(',')}`),
+    files: async (action, ids) => {
+      told.push(`${action}:${ids.join(',')}`);
+      return [PDF, MOVIE, WORK]
+        .filter(({ id }) => ids.includes(id))
+        .map(({ path }) => path);
+    },
     later: (fn, ms) => {
       const timer = { fn, at: clock + ms, stopped: false };
       timers.push(timer);
@@ -717,7 +718,6 @@ function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
     pass,
     window: () => windows[0],
     windows,
-    lostKeys: () => lostKeys(),
     pointAt: (at: { x: number; y: number }) => {
       pointer = at;
     },
@@ -728,8 +728,15 @@ function fakeTray(given: Partial<EdgeTrayDeps> = {}) {
   };
 }
 
-/** Lets icons being found arrive. */
+/** Lets what the core was asked for arrive. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Opens a tray that holds files, as the pointer resting there does. */
+const opened = (r: ReturnType<typeof fakeTray>) => {
+  r.pointAt(r.inZone);
+  r.pass(TRAY_HOVER_MS + 300);
+  assert.equal(r.tray.isShown(), true);
+};
 
 describe('the tray on screen', () => {
   let t: ReturnType<typeof fakeTray>;
@@ -749,20 +756,30 @@ describe('the tray on screen', () => {
   };
 
   test('off, nothing is watched and nothing opens it', () => {
-    t.tray.show();
+    t.pointAt(t.inZone);
     t.pass(5000);
     assert.equal(t.windows.length, 0);
     assert.equal(t.pending(), 0);
   });
 
-  test('on, a drag to the top centre opens it there, without the keys', () => {
+  test('on, a drag to the top centre opens it there', () => {
     t.tray.setState(holding());
     dragToZone();
     const window = t.window();
-    assert.equal(window.shown, false);
+    assert.equal(window.shown, true);
     assert.deepEqual(window.bounds, trayBounds(NOTCHED, 0));
-    assert.deepEqual(window.last(), { rows: [], keys: false });
+    assert.deepEqual(window.last(), { rows: [] });
     assert.equal(t.tray.isShown(), true);
+  });
+
+  test('resting on the top centre opens it with what it holds', () => {
+    t.tray.setState(holding(PDF, WORK));
+    t.pointAt(t.inZone);
+    t.pass(TRAY_HOVER_MS + 300);
+    assert.equal(t.tray.isShown(), true);
+    assert.deepEqual(t.window().last(), {
+      rows: edgeTrayRows(holding(PDF, WORK)),
+    });
   });
 
   test('files let go of on it are told to the core, from its page alone', () => {
@@ -776,31 +793,48 @@ describe('the tray on screen', () => {
       t.tray.droppedFrom(9, ['/Users/a/one.pdf', '/Users/a/two.mov']),
       true,
     );
-    assert.deepEqual(t.told, ['dropped:/Users/a/one.pdf,/Users/a/two.mov']);
+    assert.deepEqual(t.told, ['add:/Users/a/one.pdf,/Users/a/two.mov']);
   });
 
-  test('what it holds is drawn by name and icon, and it grows to fit', async () => {
+  test('what the core says of files added is shown for a moment', async () => {
+    t.tray.setState(holding());
+    dragToZone();
+    t.tray.droppedFrom(9, ['/Users/a/one.pdf']);
+    // The core says what it now holds, then answers.
+    t.tray.setState(holding(PDF));
+    await settle();
+    const rows = edgeTrayRows(holding(PDF));
+    assert.deepEqual(t.window().last(), { rows, note: 'Added 1 file' });
+    t.pass(TRAY_NOTE_MS);
+    assert.deepEqual(t.window().last(), { rows });
+    // Said of the tray as it was: gone once that changes.
+    t.tray.droppedFrom(9, ['/Users/a/two.mov']);
+    await settle();
+    assert.equal(t.window().last()?.note, 'Added 1 file');
+    t.tray.setState(holding());
+    assert.deepEqual(t.window().last(), { rows: [] });
+  });
+
+  test('a note that comes once it has closed isn’t kept for its next show', async () => {
+    t.tray.setState(holding(PDF));
+    dragToZone();
+    t.tray.droppedFrom(9, ['/Users/a/one.pdf']);
+    t.tray.hide();
+    await settle();
+    assert.equal(t.window().last(), null);
+    dragToZone();
+    assert.equal(t.window().last()?.note, undefined);
+  });
+
+  test('what it holds is drawn by name, and it grows to fit', () => {
     t.tray.setState(holding());
     dragToZone();
     t.tray.setState(holding(PDF, MOVIE));
-    await settle();
     const window = t.window();
     assert.deepEqual(window.bounds, trayBounds(NOTCHED, 2));
     assert.deepEqual(window.last(), {
-      rows: [
-        {
-          id: 'a',
-          name: 'Report.pdf',
-          missing: false,
-          icon: 'data:image/png;base64,UERG',
-        },
-        { id: 'b', name: 'Clip.mov', missing: false },
-      ],
-      keys: false,
+      rows: edgeTrayRows(holding(PDF, MOVIE)),
     });
-    assert.ok(
-      !window.views.some((view) => JSON.stringify(view).includes('/Users/')),
-    );
   });
 
   test('it closes once the pointer has gone, keeping what it holds', () => {
@@ -813,7 +847,7 @@ describe('the tray on screen', () => {
     t.pointAt(t.away);
     t.pass(TRAY_LEAVE_MS + 200);
     assert.equal(t.tray.isShown(), false);
-    assert.equal(t.window().shown, null);
+    assert.equal(t.window().shown, false);
     // Its page is told to show nothing.
     assert.equal(t.window().last(), null);
     // Resting on the zone opens it again, as it holds a file.
@@ -822,24 +856,63 @@ describe('the tray on screen', () => {
     assert.equal(t.tray.isShown(), true);
   });
 
-  test('a held file opens, drags out, and is taken out by id', () => {
-    t.tray.setState(holding(PDF, MOVIE, GONE));
+  test('a held file opens, drags out, and is taken out by id', async () => {
+    t.tray.setState(holding(PDF, MOVIE, WORK));
     dragToZone();
     assert.equal(t.tray.actFrom(9, { do: 'open', id: 'a' }), true);
     assert.equal(t.tray.actFrom(9, { do: 'dragOut', ids: ['a', 'b'] }), true);
     assert.equal(t.tray.actFrom(9, { do: 'remove', ids: ['c'] }), true);
     assert.equal(t.tray.actFrom(9, { do: 'clear' }), true);
-    assert.deepEqual(t.window().dragged, [[PDF.path, MOVIE.path]]);
-    assert.deepEqual(t.told, [`open:${PDF.path}`, 'remove:c', 'clear']);
+    assert.deepEqual(t.told, ['open:a', 'drag:a,b', 'remove:c', 'clear']);
+    // Dragged once the core has said where the files are.
+    await settle();
+    assert.deepEqual(
+      t.window().dragged.map(({ paths }) => paths),
+      [[PDF.path, MOVIE.path]],
+    );
+    // Its page is never told.
+    assert.ok(!JSON.stringify(t.window().views).includes('/Users/'));
   });
 
-  test('a moved file that wasn’t found can’t be opened or dragged', () => {
-    t.tray.setState(holding(GONE));
+  test('a row let go of before its file is known isn’t dragged', async () => {
+    t.tray.setState(holding(PDF, MOVIE));
     dragToZone();
-    assert.equal(t.tray.actFrom(9, { do: 'open', id: 'c' }), false);
-    assert.equal(t.tray.actFrom(9, { do: 'dragOut', ids: ['c'] }), false);
-    assert.deepEqual(t.told, []);
+    t.tray.actFrom(9, { do: 'dragOut', ids: ['a'] });
+    t.drag.buttons = 0;
+    await settle();
     assert.deepEqual(t.window().dragged, []);
+    // Nor is one the window was still getting ready to drag, once another
+    // is, or the tray has closed.
+    t.drag.buttons = 1;
+    t.tray.actFrom(9, { do: 'dragOut', ids: ['a'] });
+    await settle();
+    t.tray.actFrom(9, { do: 'dragOut', ids: ['b'] });
+    await settle();
+    const [first, second] = t.window().dragged;
+    assert.equal(first.still(), false);
+    assert.equal(second.still(), true);
+    t.tray.hide();
+    assert.equal(second.still(), false);
+  });
+
+  test('a file the core can’t find any more isn’t dragged or shared', async () => {
+    const r = fakeTray({ files: async () => [] });
+    r.tray.setState(holding(PDF));
+    r.pointAt(r.inZone);
+    r.pass(TRAY_HOVER_MS + 300);
+    r.drag.buttons = 1;
+    r.tray.actFrom(9, { do: 'dragOut', ids: ['a'] });
+    r.tray.actFrom(9, { do: 'menu', id: 'a' });
+    r.window().menus[0].picked('share');
+    r.window().menus[0].closed();
+    await settle();
+    assert.deepEqual(r.window().dragged, []);
+    assert.deepEqual(r.window().shares, []);
+    // Nothing holds it open.
+    r.drag.buttons = 0;
+    r.pointAt(r.away);
+    r.pass(TRAY_LEAVE_MS + 300);
+    assert.equal(r.tray.isShown(), false);
   });
 
   test('what isn’t from its page, or isn’t of its rows, is refused', () => {
@@ -865,21 +938,22 @@ describe('the tray on screen', () => {
     assert.equal(t.tray.isShown(), false);
   });
 
-  test('a row’s menu does what was picked, of the tray as it is then', () => {
+  test('a row’s menu does what was picked, of the tray as it is then', async () => {
     t.tray.setState(holding(PDF));
     dragToZone();
     t.tray.actFrom(9, { do: 'menu', id: 'a' });
     const [menu] = t.window().menus;
-    assert.deepEqual(menu.choices, edgeTrayMenu(PDF));
+    assert.deepEqual(menu.choices, edgeTrayMenu());
     // Open while it is: the pointer going doesn't close the tray.
     t.pointAt(t.away);
     t.pass(TRAY_LEAVE_MS * 3);
     assert.equal(t.tray.isShown(), true);
     menu.picked('reveal');
-    menu.picked(sendChoice('compress-pdf'));
-    // A tool it wasn't offered to isn't sent to.
-    menu.picked(sendChoice('trim-video'));
+    menu.picked('tool');
+    // What isn't one of its choices does nothing.
+    menu.picked('send:trim-video');
     menu.picked('share');
+    await settle();
     assert.deepEqual(
       t.window().shares.map((share) => share.paths),
       [[PDF.path]],
@@ -895,7 +969,7 @@ describe('the tray on screen', () => {
     t.tray.setState(holding());
     menu.picked('open');
     menu.picked('remove');
-    assert.deepEqual(t.told, [`reveal:${PDF.path}`, 'send:a:compress-pdf']);
+    assert.deepEqual(t.told, ['reveal:a', 'tool:a', 'airdrop:a']);
   });
 
   test('a row’s menu offers the recipes for its file, and runs one picked', async () => {
@@ -908,19 +982,20 @@ describe('the tray on screen', () => {
       },
       runRecipe: (ids, recipeId) => void ran.push(`${ids}:${recipeId}`),
     });
-    r.tray.setState(holding(PDF, GONE));
-    r.tray.show();
+    r.tray.setState(holding(PDF, WORK));
+    opened(r);
     r.tray.actFrom(9, { do: 'menu', id: 'a' });
     // Held open while the recipes are asked for.
     assert.equal(r.window().menus.length, 0);
-    r.lostKeys();
+    r.pointAt(r.away);
+    r.pass(TRAY_LEAVE_MS + 200);
     assert.equal(r.tray.isShown(), true);
     await settle();
     const [menu] = r.window().menus;
     assert.deepEqual(asked, ['Report.pdf']);
     assert.deepEqual(
       menu.choices,
-      edgeTrayMenu(PDF, [
+      edgeTrayMenu([
         { id: ANY_FILE, name: 'Archive' },
         { id: SMALL_PDF, name: 'PDF to Send' },
       ]),
@@ -930,10 +1005,10 @@ describe('the tray on screen', () => {
     menu.picked(recipeChoice(FOR_EMAIL));
     menu.picked('recipe:nothing');
     assert.deepEqual(ran, [`a:${SMALL_PDF}`]);
-    // A file that can't be found isn't asked about, and runs nothing.
+    // A folder isn't asked about: a recipe works on files.
     r.tray.actFrom(9, { do: 'menu', id: 'c' });
     assert.deepEqual(asked, ['Report.pdf']);
-    assert.deepEqual(r.window().menus[1].choices, edgeTrayMenu(GONE));
+    assert.deepEqual(r.window().menus[1].choices, edgeTrayMenu());
   });
 
   test('recipes that can’t be read leave the rest of the menu', async () => {
@@ -942,22 +1017,22 @@ describe('the tray on screen', () => {
       runRecipe: () => assert.fail('nothing is run'),
     });
     r.tray.setState(holding(PDF));
-    r.tray.show();
+    opened(r);
     r.tray.actFrom(9, { do: 'menu', id: 'a' });
     await settle();
     await settle();
-    assert.deepEqual(r.window().menus[0].choices, edgeTrayMenu(PDF));
+    assert.deepEqual(r.window().menus[0].choices, edgeTrayMenu());
   });
 
   test('a core that doesn’t answer in time leaves the menu without recipes', async () => {
     const r = fakeTray({ recipesFor: () => new Promise(() => {}) });
     r.tray.setState(holding(PDF));
-    r.tray.show();
+    opened(r);
     r.tray.actFrom(9, { do: 'menu', id: 'a' });
     r.pass(RECIPES_WAIT_MS);
     await settle();
     await settle();
-    assert.deepEqual(r.window().menus[0].choices, edgeTrayMenu(PDF));
+    assert.deepEqual(r.window().menus[0].choices, edgeTrayMenu());
   });
 
   test('a row taken out while its recipes are asked for shows no menu', async () => {
@@ -969,52 +1044,34 @@ describe('the tray on screen', () => {
         }),
     });
     r.tray.setState(holding(PDF));
-    r.tray.show();
+    opened(r);
     r.tray.actFrom(9, { do: 'menu', id: 'a' });
     r.tray.setState(holding());
     answer([{ id: SMALL_PDF, name: 'PDF to Send' }]);
     await settle();
     assert.equal(r.window().menus.length, 0);
     // Nothing holds it open any more.
-    r.lostKeys();
+    r.pointAt(r.away);
+    r.pass(TRAY_LEAVE_MS + 300);
     assert.equal(r.tray.isShown(), false);
-  });
-
-  test('opened by the core, it takes the keys, and goes when they do', () => {
-    t.tray.setState(holding(PDF));
-    t.tray.show();
-    assert.equal(t.window().shown, true);
-    assert.equal(t.window().last()?.keys, true);
-    // The pointer is far from it, but it stays while it has the keys.
-    t.pass(TRAY_LEAVE_MS * 3);
-    assert.equal(t.tray.isShown(), true);
-    t.lostKeys();
-    assert.equal(t.tray.isShown(), false);
-    // Esc, from its page, closes it too.
-    t.tray.show();
-    assert.equal(t.tray.actFrom(9, { do: 'hide' }), true);
-    assert.equal(t.tray.isShown(), false);
-  });
-
-  test('its menu taking the keys doesn’t close it', () => {
-    t.tray.setState(holding(PDF));
-    t.tray.show();
-    t.tray.actFrom(9, { do: 'menu', id: 'a' });
-    t.lostKeys();
-    assert.equal(t.tray.isShown(), true);
   });
 
   test('turned off, it closes and nothing is watched', () => {
     t.tray.setState(holding(PDF));
     dragToZone();
-    t.tray.setState({ on: false, items: [PDF] });
+    t.tray.off();
     assert.equal(t.tray.isShown(), false);
     assert.equal(t.pending(), 0);
-    t.tray.show();
+    t.pointAt(t.away);
+    dragToZone();
     assert.equal(t.tray.isShown(), false);
+    // Said to hold files again, it is on again.
+    t.tray.setState(holding(PDF));
+    dragToZone();
+    assert.equal(t.tray.isShown(), true);
   });
 
-  test('without the core, it is off; the launcher off, its window goes', () => {
+  test('the launcher off, its window goes', () => {
     t.tray.setState(holding(PDF));
     dragToZone();
     t.tray.off();
@@ -1030,15 +1087,5 @@ describe('the tray on screen', () => {
     blind.pointAt(blind.inZone);
     blind.pass(5000);
     assert.equal(blind.tray.isShown(), false);
-  });
-
-  test('an icon that isn’t a small PNG isn’t drawn', async () => {
-    const odd = fakeTray({ icon: async () => 'file:///Users/a/icon.png' });
-    odd.tray.setState(holding(PDF));
-    odd.tray.show();
-    await settle();
-    assert.deepEqual(odd.window().last()?.rows, [
-      { id: 'a', name: 'Report.pdf', missing: false },
-    ]);
   });
 });

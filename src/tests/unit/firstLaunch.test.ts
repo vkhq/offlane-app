@@ -8,15 +8,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import {
-  EdgeTray,
-  type EdgeTrayWindow,
-} from '../../main/launcher/screen/edgeTray';
 import { turnOffWindowRestore } from '../../main/windowRestore';
-import type {
-  EdgeTrayState,
-  TrayDisplay,
-} from '../../shared/launcher/edgeTray';
 
 const HOME = '/Users/someone';
 
@@ -94,89 +86,5 @@ describe('as the app starts', () => {
     for (const file of disk.asked) {
       assert.ok(file.startsWith(path.join(HOME, 'Library') + path.sep), file);
     }
-  });
-
-  /** What the core says the tray holds as the app starts: files the person
-   *  left in it last time, in every guarded folder. */
-  const HELD: EdgeTrayState = {
-    on: true,
-    items: [
-      { id: 'a', name: 'a.pdf', path: `${HOME}/Desktop/a.pdf` },
-      { id: 'b', name: 'b.txt', path: `${HOME}/Documents/b.txt` },
-      { id: 'c', name: 'c.zip', path: `${HOME}/Downloads/c.zip` },
-      {
-        id: 'd',
-        name: 'd.key',
-        path: `${HOME}/Library/Mobile Documents/com~apple~CloudDocs/d.key`,
-      },
-      { id: 'e', name: 'e.mov', path: '/Volumes/Stick/e.mov' },
-    ],
-  };
-
-  const DISPLAY: TrayDisplay = {
-    bounds: { x: 0, y: 0, width: 1512, height: 982 },
-    workArea: { x: 0, y: 38, width: 1512, height: 944 },
-  };
-
-  /** A tray with a fake window, display, drag and clock, whose icons are
-   *  read from the given disk. */
-  function trayOn(icon: (file: string) => void) {
-    const window: EdgeTrayWindow = {
-      pageId: 1,
-      setBounds: () => {},
-      show: () => {},
-      hide: () => {},
-      send: () => {},
-      destroy: () => {},
-      dragOut: () => {},
-      menu: () => {},
-      share: () => {},
-    };
-    return new EdgeTray({
-      make: () => window,
-      pointer: () => ({ x: 700, y: 500 }),
-      display: () => DISPLAY,
-      dragState: () => ({ buttons: 0, dragCount: 0 }),
-      icon: async (file) => {
-        icon(file);
-        return null;
-      },
-      open: () => {},
-      reveal: () => {},
-      dropped: () => {},
-      remove: () => {},
-      clear: () => {},
-      send: () => {},
-      later: () => () => {},
-      now: () => 0,
-    });
-  }
-
-  test('the Top-Edge Tray reads none of what it holds until it shows', () => {
-    const disk = fakeDisk();
-    const tray = trayOn(disk.touch);
-    tray.setState(HELD);
-    // The core says so again, as it does when anything changes.
-    tray.setState({ ...HELD, items: HELD.items.slice(1) });
-    tray.setState(HELD);
-    assert.deepEqual(disk.asked, []);
-    tray.off();
-    assert.deepEqual(disk.asked, []);
-  });
-
-  test('shown, it finds the icons of what it holds', () => {
-    const asked: string[] = [];
-    const tray = trayOn((file) => void asked.push(file));
-    tray.setState(HELD);
-    tray.show();
-    assert.deepEqual(asked.sort(), HELD.items.map((item) => item.path).sort());
-  });
-
-  test('turned off, it reads nothing when the core says it holds files', () => {
-    const disk = fakeDisk();
-    const tray = trayOn(disk.touch);
-    tray.setState({ ...HELD, on: false });
-    tray.show();
-    assert.deepEqual(disk.asked, []);
   });
 });

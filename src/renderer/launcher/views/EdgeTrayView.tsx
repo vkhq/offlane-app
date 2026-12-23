@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Top-Edge Tray's page: the files it holds, one row each, with their
-// icons and names (never where they are), and a foot to clear it. Files let
-// go of on it are handed to main by the preload; a row drags out as its
-// file, opens on a double click, and has its menu on a right click. Opened
-// from the launcher, it has the keys: ↑↓ move, ↵ opens, ⌫ takes the row
-// out and Esc closes it.
-import { type DragEvent, useEffect, useRef, useState } from 'react';
+// The Top-Edge Tray's page: the files it holds, one row each, with the
+// picture of their kind and their names (never where they are), and a foot
+// that says how many, or for a moment what was just added, and clears it.
+// Files let go of on it are handed to main by the preload; a row drags out
+// as its file, opens on a double click, and has its menu on a right click.
+import { type DragEvent, useEffect, useState } from 'react';
 
-import {
-  type EdgeTrayRow,
-  type EdgeTrayView as Tray,
-  trayKeyOf,
+import type {
+  EdgeTrayRow,
+  EdgeTrayView as Tray,
 } from '../../../shared/launcher/edgeTray';
-import { File, X } from '../../components/icons';
+import { X } from '../../components/icons';
+import { fileArt, folderArt } from '../rowArt';
+import { RowIcon } from '../RowIcon';
 
 /** Whether a drag over the tray carries files. */
 const hasFiles = (event: DragEvent) =>
@@ -36,58 +36,33 @@ function Row({
       id={`tray-${row.id}`}
       role="option"
       aria-selected={selected}
-      aria-label={row.missing ? `${row.name}, Not Found` : row.name}
+      aria-label={row.name}
       ref={
         selected
           ? (element) => element?.scrollIntoView({ block: 'nearest' })
           : undefined
       }
-      draggable={!row.missing || undefined}
+      draggable
       onDragStart={(event) => {
-        if (row.missing) return;
         // A drag of the file itself, which main begins.
         event.preventDefault();
         act({ do: 'dragOut', ids: [row.id] });
       }}
       onMouseDown={onSelect}
-      onDoubleClick={() => {
-        if (!row.missing) act({ do: 'open', id: row.id });
-      }}
+      onDoubleClick={() => act({ do: 'open', id: row.id })}
       onContextMenu={(event) => {
         event.preventDefault();
         onSelect();
         act({ do: 'menu', id: row.id });
       }}
       className={`group flex h-launcher-row items-center gap-3 rounded-launcher-row-css squircle px-3 ${
-        // A missing file's name is fainter than a fill lets it be read
-        // on, so its row has a fill of its own and an edge to mark it.
-        !selected
-          ? ''
-          : row.missing
-            ? 'bg-launcher-row-missing ring-1 ring-launcher-row-missing-edge ring-inset'
-            : 'bg-launcher-active'
+        selected ? 'bg-launcher-active' : ''
       }`}
     >
-      {row.icon ? (
-        <img
-          src={row.icon}
-          alt=""
-          draggable={false}
-          className="size-launcher-app-icon shrink-0 object-contain"
-        />
-      ) : (
-        <File aria-hidden size={18} className="shrink-0 text-launcher-soft" />
-      )}
-      <p
-        className={`min-w-0 flex-1 truncate text-launcher-body ${row.missing ? 'text-launcher-faint' : 'text-launcher-ink'}`}
-      >
+      <RowIcon art={row.folder ? folderArt : fileArt[row.kind]} />
+      <p className="min-w-0 flex-1 truncate text-launcher-body text-launcher-ink">
         {row.name}
       </p>
-      {row.missing && (
-        <p className="shrink-0 text-launcher-small text-launcher-soft">
-          Not Found
-        </p>
-      )}
       <button
         type="button"
         aria-label={`Remove ${row.name}`}
@@ -107,7 +82,6 @@ export function EdgeTrayView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** A drag carrying files is over it. */
   const [dropping, setDropping] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
 
   useEffect(
     () =>
@@ -124,29 +98,6 @@ export function EdgeTrayView() {
   const rows = tray?.rows ?? [];
   // The row selected, or else the first, as long as there is one.
   const selected = rows.find((row) => row.id === selectedId) ?? rows[0] ?? null;
-
-  // Opened from the launcher, the keys are its.
-  useEffect(() => {
-    if (!tray?.keys) return;
-    list.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      const key = trayKeyOf(event.key);
-      if (!key) return;
-      event.preventDefault();
-      const act = window.launcher.edgeTrayAct;
-      if (key === 'hide') return act({ do: 'hide' });
-      if (!selected) return;
-      const at = rows.indexOf(selected);
-      if (key === 'up') return setSelectedId(rows[Math.max(at - 1, 0)].id);
-      if (key === 'down') {
-        return setSelectedId(rows[Math.min(at + 1, rows.length - 1)].id);
-      }
-      if (key === 'remove') return act({ do: 'remove', ids: [selected.id] });
-      if (!selected.missing) act({ do: 'open', id: selected.id });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [tray, rows, selected]);
 
   if (!tray) return null;
   return (
@@ -183,7 +134,6 @@ export function EdgeTrayView() {
       ) : (
         <>
           <div
-            ref={list}
             role="listbox"
             aria-label="Tray"
             tabIndex={-1}
@@ -200,8 +150,8 @@ export function EdgeTrayView() {
             ))}
           </div>
           <div className="flex h-launcher-bar shrink-0 items-center justify-between px-3">
-            <p className="text-launcher-small text-launcher-soft">
-              {countOf(rows.length)}
+            <p role="status" className="text-launcher-small text-launcher-soft">
+              {tray.note ?? countOf(rows.length)}
             </p>
             <button
               type="button"

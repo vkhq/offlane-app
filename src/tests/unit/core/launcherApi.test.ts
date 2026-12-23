@@ -121,7 +121,8 @@ describe('the launcher’s contract', () => {
     // not the panel: the panel hears which scheme is in use from the app.
     // The menu bar's gauges are drawn beside the menu bar's icon, which
     // main draws, not the panel. The Activity Board's readings are for its
-    // own window, which asks for them, not the panel.
+    // own window, which asks for them, not the panel. What the Top-Edge
+    // Tray holds is for the tray, which main draws.
     const forMain = new Set([
       'launcher:settings',
       'launcher:menu',
@@ -131,6 +132,7 @@ describe('the launcher’s contract', () => {
       'launcher:schemes',
       'launcher:gauges',
       'launcher:activity',
+      'launcher:edge-tray',
     ]);
     for (const topic of launcherTopicNames) {
       if (forMain.has(topic)) continue;

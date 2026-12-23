@@ -1161,10 +1161,7 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
         /state === 'failed' \? 'bg-launcher-card-failed' : 'bg-launcher-card'/,
       ],
       ['Walkthrough.tsx', /border border-launcher-line bg-launcher-card /],
-      [
-        'views/EdgeTrayView.tsx',
-        /row\.missing\s*\? 'bg-launcher-row-missing ring-1 ring-launcher-row-missing-edge ring-inset'\s*: 'bg-launcher-active'/,
-      ],
+      ['views/EdgeTrayView.tsx', /selected \? 'bg-launcher-active' : ''/],
       [
         'ActionPanel.tsx',
         /action\.destructive\s*\? 'bg-launcher-danger-active ring-1 ring-launcher-danger-active-edge ring-inset'\s*: 'bg-launcher-active'/,
@@ -1413,20 +1410,6 @@ describe('a fill gives way where a text can’t be read on it, not the text', ()
       /dropping \? 'ring-2 ring-launcher-focus-strong ring-inset' : ''/,
     );
     assert.doesNotMatch(tray, /dropping \? 'bg-/);
-    // So a row there is on the grounds it is on at any time; and "Not
-    // Found" is text, held as text on a missing file's row.
-    assert.match(
-      tray,
-      /text-launcher-small text-launcher-soft[^>]*>\s*Not Found/,
-    );
-    assert.ok(
-      READ.some(
-        ({ token, on, target }) =>
-          token === 'soft' &&
-          target === TEXT_CONTRAST &&
-          on.includes('a missing file’s selected row'),
-      ),
-    );
   });
 
   test('a key’s hint in a button under the pointer is read as text', () => {

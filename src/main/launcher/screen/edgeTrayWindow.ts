@@ -2,7 +2,7 @@
 // The Top-Edge Tray's window: a small borderless one on macOS's HUD
 // material, as the overlays' notes and lists are, above everything and on
 // every Space. It takes files dropped on it without bringing Offlane
-// forward, and takes the keys only when the core opens it from a command.
+// forward, and leaves the keys with the app in front.
 // Its page is the launcher's, drawn as only the tray (see
 // renderer/launcher/views/EdgeTrayView.tsx). When it opens and what it
 // holds are decided in edgeTray.ts; this only makes the window.
@@ -36,28 +36,22 @@ const menuOf = (
     choice.submenu
       ? {
           label: choice.label,
-          enabled: choice.enabled,
           submenu: menuOf(choice.submenu, picked),
         }
       : {
           label: choice.label,
-          enabled: choice.enabled,
           click: () => picked(choice.id),
         },
   );
 
 /**
  * Makes the tray's window, hidden. It shows only once its page has loaded
- * and been told what to draw: never an empty window. `lostKeys` is called
- * when another window takes the keys from it while it shows.
+ * and been told what to draw: never an empty window.
  */
-export function makeEdgeTrayWindow(
-  dress: Dress,
-  lostKeys: () => void,
-): EdgeTrayWindow {
+export function makeEdgeTrayWindow(dress: Dress): EdgeTrayWindow {
   const window = new BrowserWindow({
-    // A panel takes a drop, and the keys when asked, without bringing
-    // Offlane to the front, as the launcher's own does.
+    // A panel takes a drop without bringing Offlane to the front, as the
+    // launcher's own does.
     type: 'panel',
     show: false,
     frame: false,
@@ -97,14 +91,9 @@ export function makeEdgeTrayWindow(
   let loaded = false;
   /** What its page was last told, kept until it can be told. */
   let last: EdgeTrayView | null = null;
-  /** Asked to show, with the keys or without, and not since to hide. */
-  let wanted: { keys: boolean } | null = null;
+  /** Asked to show, and not since to hide. */
+  let wanted = false;
   const alive = () => !window.isDestroyed();
-  const reveal = (keys: boolean) => {
-    if (!keys) return window.showInactive();
-    window.show();
-    window.focus();
-  };
   // Loaded again, it is told what to draw, and shown if it still should be.
   recoverPage(window, {
     label: 'edge tray',
@@ -118,10 +107,7 @@ export function makeEdgeTrayWindow(
     if (!alive()) return;
     webContents.send(EDGE_TRAY_IPC.view, last);
     // What it was to show may have gone while it loaded.
-    if (wanted) reveal(wanted.keys);
-  });
-  window.on('blur', () => {
-    if (wanted) lostKeys();
+    if (wanted) window.showInactive();
   });
   void window.loadURL(`${pageUrl()}#edge-tray`).catch((error: unknown) => {
     console.warn('[launcher] The tray couldn’t be loaded:', error);
@@ -136,26 +122,27 @@ export function makeEdgeTrayWindow(
       last = view;
       if (loaded && alive()) webContents.send(EDGE_TRAY_IPC.view, view);
     },
-    show: (keys) => {
-      wanted = { keys };
-      if (loaded && alive()) reveal(keys);
+    show: () => {
+      wanted = true;
+      if (loaded && alive()) window.showInactive();
     },
     hide: () => {
-      wanted = null;
+      wanted = false;
       if (alive()) window.hide();
     },
     destroy: () => {
-      wanted = null;
+      wanted = false;
       if (alive()) window.destroy();
     },
-    dragOut: (paths) => {
+    dragOut: (paths, still) => {
       const [file] = paths;
       if (!file) return;
       // As Finder shows it.
       app
         .getFileIcon(file, { size: 'normal' })
         .then((icon) => {
-          if (alive()) webContents.startDrag({ file, files: paths, icon });
+          if (!alive() || !still()) return;
+          webContents.startDrag({ file, files: paths, icon });
         })
         .catch((error: unknown) => {
           console.warn('[launcher] A held file couldn’t be dragged:', error);

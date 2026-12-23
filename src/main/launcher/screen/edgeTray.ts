@@ -1,36 +1,37 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Top-Edge Tray on screen: one window, at the top centre of the display
 // the pointer is on, opened by a drag that reaches the hot zone there (or by
-// the pointer resting on it while the tray holds files, or by the core) and
-// closed once the pointer has gone. What it holds is the core's: this draws
-// it, tells the core what was dropped and taken out, and does with a held
-// file what only the screen can (open it, show it in Finder, share it, drag
-// it out). Its page is told names and pictures; only main knows the paths.
-// No Electron import: the window, the displays, the drag and the person's
-// own actions are passed in, so unit tests drive this with fakes (see
-// edgeTrayWindow.ts for the real ones).
+// the pointer resting on it while the tray holds files) and closed once the
+// pointer has gone. What it holds is the core's: this draws it, and asks the
+// core for whatever is done with a held file, by its id. It learns where a
+// file is only as the file is dragged out or shared, which its own window
+// does; its page never does.
+// No Electron import: the window, the displays, the drag and the core are
+// passed in, so unit tests drive this with fakes (see edgeTrayWindow.ts for
+// the real window).
+import type { EdgeTrayState } from 'offlane-core/shared/launcher/edgeTray';
+
 import {
-  EDGE_TRAY_OFF,
+  EDGE_TRAY_EMPTY,
   type EdgeTrayAct,
   type EdgeTrayChoice,
-  type EdgeTrayState,
   type EdgeTrayView,
   EdgeTrayWatch,
   type TrayDisplay,
   type TrayRect,
   TRAY_CHOICE,
+  TRAY_NOTE_MS,
   droppedPathsOf,
   edgeTrayActOf,
   edgeTrayMenu,
   edgeTrayRows,
-  isTrayIcon,
   recipeOfChoice,
-  toolOfChoice,
   trayBounds,
   type TrayRecipe,
   trayZone,
 } from '../../../shared/launcher/edgeTray';
 import type { DragLook } from '../../../shared/launcher/dragPhase';
+import type { EdgeTrayHandOver } from './link';
 
 /** The tray's window, as this uses it. */
 export interface EdgeTrayWindow {
@@ -39,13 +40,14 @@ export interface EdgeTrayWindow {
   setBounds(bounds: TrayRect): void;
   /** Tells its page what to show; null for nothing. */
   send(view: EdgeTrayView | null): void;
-  /** Shows it once its page has what to draw: with the keys, or without
-   *  them, leaving them with the app in front. */
-  show(keys: boolean): void;
+  /** Shows it once its page has what to draw, leaving the keys with the app
+   *  in front. */
+  show(): void;
   hide(): void;
   destroy(): void;
-  /** Drags these files out of it, as its page began to. */
-  dragOut(paths: string[]): void;
+  /** Drags these files out of it, as its page began to, if `still` says
+   *  they are held once it is ready to. */
+  dragOut(paths: string[], still: () => boolean): void;
   /** A row's menu, at the pointer; `picked` with the choice's id, and
    *  `closed` once it has gone, picked from or not. */
   menu(
@@ -59,25 +61,25 @@ export interface EdgeTrayWindow {
 }
 
 export interface EdgeTrayDeps {
-  /** Makes the tray's window, hidden; `lostKeys` is called when another
-   *  window takes the keys from it while it shows. */
-  make(lostKeys: () => void): EdgeTrayWindow;
+  /** Makes the tray's window, hidden. */
+  make(): EdgeTrayWindow;
   pointer(): { x: number; y: number };
   /** The display a point is on. */
   display(point: { x: number; y: number }): TrayDisplay;
   /** Which buttons are down and how many drags macOS has begun; null where
    *  that can't be read, and then no drag opens the tray. */
   dragState(): DragLook | null;
-  /** A file's icon, as Finder shows it, as a PNG data URL; null if it has
-   *  none. */
-  icon(path: string): Promise<string | null>;
-  open(path: string): void;
-  reveal(path: string): void;
-  /** Told to the core. */
-  dropped(paths: string[]): void;
+  /** Asks the core to put files in the tray, by their paths; what it says of
+   *  it, if anything. */
+  add(paths: string[]): Promise<string | null>;
+  /** Told to the core, by rows' ids. */
   remove(ids: string[]): void;
   clear(): void;
-  send(ids: string[], toolId: string): void;
+  /** Opens rows' files, shows them in Finder, or holds them in the launcher
+   *  with the tools for them, as the core decides. */
+  act(action: 'open' | 'reveal' | 'tool', ids: string[]): void;
+  /** Where rows' files are now, to be dragged out or shared. */
+  files(action: EdgeTrayHandOver, ids: string[]): Promise<string[]>;
   /** The person's recipes that take a file, by its name, for its row's
    *  menu: asked each time the menu opens. Without it, the menu offers no
    *  recipe. */
@@ -100,18 +102,15 @@ const clockLater = (fn: () => void, ms: number) => {
 /** How long a row's menu waits for the person's recipes, in ms. */
 export const RECIPES_WAIT_MS = 1500;
 
-/** The most icons kept, by path, so a long-lived tray doesn't grow. */
-const MAX_ICONS = 400;
-
 export class EdgeTray {
-  private state: EdgeTrayState = EDGE_TRAY_OFF;
+  private state: EdgeTrayState = EDGE_TRAY_EMPTY;
+  /** The core says what the tray holds: only then does anything open it. */
+  private on = false;
   private window: EdgeTrayWindow | null = null;
-  /** Where it shows, and whether with the keys; null while closed. */
-  private shown: {
-    bounds: TrayRect;
-    display: TrayDisplay;
-    keys: boolean;
-  } | null = null;
+  /** Where it shows; null while closed. */
+  private shown: { bounds: TrayRect; display: TrayDisplay } | null = null;
+  /** What was just said of files put in it, and what stops it going. */
+  private note: { text: string; stop: () => void } | null = null;
   private watch = new EdgeTrayWatch();
   /** Stops the next look; null while nothing is watched. */
   private stopTick: (() => void) | null = null;
@@ -121,9 +120,9 @@ export class EdgeTray {
   private menusOpen = 0;
   /** Files are being dragged out of it, until the button is let go. */
   private draggingOut = false;
-  /** Icons found, by path, and those being looked for. */
-  private readonly icons = new Map<string, string>();
-  private readonly finding = new Set<string>();
+  /** Which drag out of it is the latest: one let go of before its files
+   *  were known doesn't begin. */
+  private dragOuts = 0;
   private readonly later: NonNullable<EdgeTrayDeps['later']>;
   private readonly clock: () => number;
 
@@ -132,25 +131,14 @@ export class EdgeTray {
     this.clock = deps.now ?? Date.now;
   }
 
-  /** What the core says the tray is now. Turned off, it closes, and the
-   *  drag is no longer watched. */
+  /** What the core says the tray holds now. From then on it is on. */
   setState(state: EdgeTrayState): void {
     this.state = state;
-    if (!state.on) {
-      this.hide();
-      this.stopWatching();
-      return;
-    }
+    this.on = true;
+    // What was said is of the tray as it was.
+    this.endNote();
     this.startWatching();
-    this.forgetIcons();
-    if (this.shown) this.place(this.shown.display, this.shown.keys);
-  }
-
-  /** As the core asks: opens it on the display with the pointer, with the
-   *  keys, as from a command. Not while it is off. */
-  show(): void {
-    if (!this.state.on) return;
-    this.place(this.deps.display(this.deps.pointer()), true);
+    if (this.shown) this.place(this.shown.display);
   }
 
   /** Closes it; it keeps what it holds. */
@@ -158,6 +146,8 @@ export class EdgeTray {
     if (!this.shown) return;
     this.shown = null;
     this.draggingOut = false;
+    this.dragOuts += 1;
+    this.endNote();
     this.window?.hide();
     // Its page keeps nothing of what it showed.
     this.window?.send(null);
@@ -166,7 +156,10 @@ export class EdgeTray {
   /** The core can no longer say what the tray holds, or the launcher was
    *  turned off or stood down: it closes, and nothing is watched. */
   off(): void {
-    this.setState(EDGE_TRAY_OFF);
+    this.on = false;
+    this.state = EDGE_TRAY_EMPTY;
+    this.hide();
+    this.stopWatching();
   }
 
   /** Gone for good, its window with it, as the launcher is turned off. */
@@ -174,7 +167,6 @@ export class EdgeTray {
     this.off();
     this.window?.destroy();
     this.window = null;
-    this.icons.clear();
   }
 
   /** Whether it shows now. */
@@ -191,7 +183,14 @@ export class EdgeTray {
     if (!this.fromTray(pageId)) return false;
     const paths = droppedPathsOf(value);
     if (!paths) return false;
-    this.deps.dropped(paths);
+    this.deps
+      .add(paths)
+      .then((note) => {
+        if (note !== null) this.say(note);
+      })
+      .catch((error: unknown) => {
+        console.warn('[launcher] Files couldn’t be put in the tray:', error);
+      });
     return true;
   }
 
@@ -207,19 +206,12 @@ export class EdgeTray {
 
   private carry(act: EdgeTrayAct): void {
     switch (act.do) {
-      case 'open': {
-        const path = this.pathOf(act.id);
-        if (path) this.deps.open(path);
+      case 'open':
+        this.deps.act('open', [act.id]);
         return;
-      }
-      case 'dragOut': {
-        const paths = act.ids.flatMap((id) => this.pathOf(id) ?? []);
-        if (paths.length === 0 || !this.window) return;
-        // Kept open until the button is let go, wherever it goes.
-        this.draggingOut = true;
-        this.window.dragOut(paths);
+      case 'dragOut':
+        this.dragOut(act.ids);
         return;
-      }
       case 'menu':
         this.openMenu(act.id);
         return;
@@ -229,10 +221,60 @@ export class EdgeTray {
       case 'clear':
         this.deps.clear();
         return;
-      case 'hide':
-        this.hide();
-        return;
     }
+  }
+
+  /** Drags rows' files out, once the core has said where they are now. */
+  private dragOut(ids: string[]): void {
+    // Kept open until the button is let go, wherever it goes.
+    this.draggingOut = true;
+    this.dragOuts += 1;
+    const mine = this.dragOuts;
+    // Let go of meanwhile, or the tray closed: there is nothing to drag.
+    const still = () =>
+      mine === this.dragOuts &&
+      ((this.deps.dragState()?.buttons ?? 1) & 1) !== 0;
+    this.deps
+      .files('drag', ids)
+      .then((paths) => {
+        if (paths.length > 0 && still()) this.window?.dragOut(paths, still);
+      })
+      .catch((error: unknown) => {
+        console.warn('[launcher] A held file couldn’t be dragged:', error);
+      });
+  }
+
+  /** Shows the share menu for a row's file, once the core has said where it
+   *  is now; `closed` once that has gone, or can't be shown. */
+  private share(id: string, closed: () => void): void {
+    this.deps
+      .files('airdrop', [id])
+      .then((paths) => {
+        if (paths.length === 0 || !this.shown || !this.window) return closed();
+        this.window.share(paths, closed);
+      })
+      .catch((error: unknown) => {
+        closed();
+        console.warn('[launcher] A held file couldn’t be shared:', error);
+      });
+  }
+
+  /** Says something in the tray for a moment, if it shows. */
+  private say(text: string): void {
+    if (!this.shown) return;
+    this.endNote();
+    const stop = this.later(() => {
+      this.note = null;
+      this.draw();
+    }, TRAY_NOTE_MS);
+    this.note = { text, stop };
+    this.draw();
+  }
+
+  /** Forgets what was said; whoever calls this draws the tray again. */
+  private endNote(): void {
+    this.note?.stop();
+    this.note = null;
   }
 
   private openMenu(id: string): void {
@@ -251,8 +293,9 @@ export class EdgeTray {
     // Counted as open while the recipes are asked for, so the tray stays.
     const closed = opened();
     const recipesFor = this.deps.recipesFor;
-    if (!recipesFor || item.missing) {
-      this.showMenu(id, edgeTrayMenu(item), opened, closed);
+    // A recipe works on files, never on a folder.
+    if (!recipesFor || item.folder) {
+      this.showMenu(id, edgeTrayMenu(), opened, closed);
       return;
     }
     // A core that doesn't answer in time leaves the menu without recipes,
@@ -270,9 +313,8 @@ export class EdgeTray {
         stop();
         // What is shown is of the tray as it is now: the row, or the tray,
         // may have gone meanwhile.
-        const now = this.state.items.find((held) => held.id === id);
-        if (!now || !this.shown) return closed();
-        this.showMenu(id, edgeTrayMenu(now, recipes), opened, closed);
+        if (!this.holds(id) || !this.shown) return closed();
+        this.showMenu(id, edgeTrayMenu(recipes), opened, closed);
       })
       .catch((error: unknown) => {
         closed();
@@ -299,32 +341,23 @@ export class EdgeTray {
       (choice) => {
         // What was picked is of the tray as it is now: the row may have
         // gone while the menu was open.
-        const now = this.state.items.find((held) => held.id === id);
-        if (!now) return;
-        const here = now.missing ? null : now.path;
+        if (!this.holds(id)) return;
         switch (choice) {
           case TRAY_CHOICE.open:
-            if (here) this.deps.open(here);
-            return;
           case TRAY_CHOICE.reveal:
-            if (here) this.deps.reveal(here);
+          case TRAY_CHOICE.tool:
+            this.deps.act(choice, [id]);
             return;
           case TRAY_CHOICE.share:
-            if (!here || !this.window) return;
-            this.window.share([here], opened());
+            this.share(id, opened());
             return;
           case TRAY_CHOICE.remove:
             this.deps.remove([id]);
             return;
         }
-        const toolId = toolOfChoice(choice);
-        if (toolId && now.sendTo?.some((tool) => tool.id === toolId)) {
-          this.deps.send([id], toolId);
-          return;
-        }
-        // Only a recipe the menu offered, on a file that can be found.
+        // Only a recipe the menu offered.
         const recipeId = recipeOfChoice(choice);
-        if (recipeId && offered.has(recipeId) && here) {
+        if (recipeId && offered.has(recipeId)) {
           this.deps.runRecipe?.([id], recipeId);
         }
       },
@@ -332,10 +365,9 @@ export class EdgeTray {
     );
   }
 
-  /** Where a row's file is now, if it can be found. */
-  private pathOf(id: string): string | null {
-    const item = this.state.items.find((held) => held.id === id);
-    return item && !item.missing ? item.path : null;
+  /** Whether it holds a file still. */
+  private holds(id: string): boolean {
+    return this.state.items.some((held) => held.id === id);
   }
 
   private fromTray(pageId: number): boolean {
@@ -343,81 +375,22 @@ export class EdgeTray {
   }
 
   /** Puts the tray on a display, sized for what it holds, and shows it. */
-  private place(display: TrayDisplay, keys: boolean): void {
-    const window = this.ensureWindow();
+  private place(display: TrayDisplay): void {
+    this.window ??= this.deps.make();
     const bounds = trayBounds(display, this.state.items.length);
-    // Opened by a drag, then by a command: it takes the keys then.
-    const withKeys = keys || (this.shown?.keys ?? false);
-    this.shown = { bounds, display, keys: withKeys };
-    window.setBounds(bounds);
-    this.findIcons();
+    this.shown = { bounds, display };
+    this.window.setBounds(bounds);
     this.draw();
-    window.show(withKeys);
+    this.window.show();
   }
 
   /** Tells its page what to show now. */
   private draw(): void {
     if (!this.shown) return;
     this.window?.send({
-      rows: edgeTrayRows(this.state, this.icons),
-      keys: this.shown.keys,
+      rows: edgeTrayRows(this.state),
+      ...(this.note && { note: this.note.text }),
     });
-  }
-
-  private ensureWindow(): EdgeTrayWindow {
-    this.window ??= this.deps.make(() => {
-      // Clicking elsewhere closes a tray opened with the keys, but not as
-      // its own menu or a drag out of it takes them.
-      if (this.shown?.keys && this.menusOpen === 0 && !this.draggingOut) {
-        this.hide();
-      }
-    });
-    return this.window;
-  }
-
-  /** The paths of what it holds that can be found. */
-  private heldPaths(): Set<string> {
-    return new Set(
-      this.state.items.filter((item) => !item.missing).map((item) => item.path),
-    );
-  }
-
-  /** Forgets the icons of files it no longer holds. Nothing is read. */
-  private forgetIcons(): void {
-    const paths = this.heldPaths();
-    for (const path of this.icons.keys()) {
-      if (!paths.has(path)) this.icons.delete(path);
-    }
-  }
-
-  /**
-   * Looks for the icons of what it holds that it hasn't yet, and redraws
-   * as each is found. Only as the tray shows: finding an icon reads the
-   * file, and what the core says it holds comes as the app starts, when a
-   * file on the Desktop or in Documents or Downloads would have macOS ask
-   * the person for that folder before they have touched the tray.
-   */
-  private findIcons(): void {
-    this.forgetIcons();
-    for (const path of this.heldPaths()) {
-      if (this.icons.has(path) || this.finding.has(path)) continue;
-      if (this.icons.size + this.finding.size >= MAX_ICONS) break;
-      this.finding.add(path);
-      this.deps
-        .icon(path)
-        .then((icon) => {
-          this.finding.delete(path);
-          if (!isTrayIcon(icon)) return;
-          // Only if it is still held.
-          if (!this.state.items.some((item) => item.path === path)) return;
-          this.icons.set(path, icon);
-          this.draw();
-        })
-        .catch(() => {
-          // Drawn without its icon.
-          this.finding.delete(path);
-        });
-    }
   }
 
   private startWatching(): void {
@@ -439,7 +412,7 @@ export class EdgeTray {
   /** One look at the drag and the pointer, and the next one scheduled. */
   private tick(): void {
     this.stopTick = null;
-    if (!this.state.on) return;
+    if (!this.on) return;
     const drag = this.deps.dragState();
     const pointer = this.deps.pointer();
     const display = this.deps.display(pointer);
@@ -456,11 +429,10 @@ export class EdgeTray {
       zone,
       tray: this.shown?.bounds ?? null,
       count: this.state.items.length,
-      held:
-        this.menusOpen > 0 || this.draggingOut || (this.shown?.keys ?? false),
+      held: this.menusOpen > 0 || this.draggingOut,
     };
     const step = this.watch.look(look);
-    if (step === 'open') this.place(display, false);
+    if (step === 'open') this.place(display);
     if (step === 'close') this.hide();
     this.schedule(
       this.watch.nextTick({ ...look, tray: this.shown?.bounds ?? null }),

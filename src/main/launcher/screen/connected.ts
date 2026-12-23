@@ -19,6 +19,7 @@ import type {
   LauncherScreenContext,
 } from 'offlane-core/shared/core/launcherApi';
 import type { Topic } from 'offlane-core/shared/core/topics';
+import type { TrayAction } from 'offlane-core/shared/launcher/edgeTray';
 import type { Effect } from 'offlane-core/shared/launcher/effects';
 import {
   isInterfaceSize,
@@ -29,9 +30,11 @@ import type { PillView } from 'offlane-core/shared/launcher/pill';
 import type { GaugeLine } from 'offlane-core/shared/system/gauges';
 import type { CarryOut, LauncherFace } from 'offlane-core/dist/core.js';
 import {
-  EDGE_TRAY_REQUESTS,
+  EDGE_TRAY_EMPTY,
+  EDGE_TRAY_METHODS,
   EDGE_TRAY_TOPIC,
   edgeTrayStateOf,
+  trayNoteOf,
 } from '../../../shared/launcher/edgeTray';
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
 import { PREPARING_IPC } from '../../../shared/launcher/preparing';
@@ -258,6 +261,9 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
   let overlays: OverlayScreen | null = null;
   /** Where the Top-Edge Tray shows, once the screen has it. */
   let edgeTray: EdgeTrayScreen | null = null;
+  /** The launcher is on, on this screen, and so is the tray: the core has
+   *  no setting of its own for it. */
+  let trayOn = false;
   /** The menu bar's gauges as the core last said them, and who draws them. */
   let gauges: GaugeLine[] = [];
   let gaugesChanged = () => {};
@@ -308,10 +314,63 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     for (const accelerator of items) face?.unregisterHotkey(accelerator);
     items.clear();
     overlays?.hideAll();
-    // The tray closes and stops watching: nothing would say what it holds.
+    // The tray closes and stops watching: the launcher is off or another
+    // screen's, or nothing would say what the tray holds.
+    trayOn = false;
     edgeTray?.off();
     // Its gauges go too: nothing would keep them up to date.
     if (gauges.length > 0) setGauges([]);
+  };
+
+  /** Turns the tray on with the launcher, empty until the core has said what
+   *  it holds; each change after comes on its topic. A core from before the
+   *  tray has none. */
+  const turnTrayOn = () => {
+    const known: readonly string[] = deps.topics;
+    if (!known.includes(SCREEN_TOPICS.edgeTray)) return;
+    const mine = joining;
+    trayOn = true;
+    edgeTray?.setState(EDGE_TRAY_EMPTY);
+    client
+      .call(EDGE_TRAY_METHODS.state)
+      .then((answer) => {
+        const given = edgeTrayStateOf(answer);
+        if (given && trayOn && mine === joining) edgeTray?.setState(given);
+      })
+      .catch(failed('The tray couldn’t be asked for'));
+  };
+
+  /** Asks the core to do something with the tray's rows: what the screen is
+   *  then to do; nothing while it isn't the launcher's screen. Rejects as
+   *  the core does. */
+  const askTray = async (
+    action: TrayAction,
+    ids: string[],
+    recipe?: string,
+  ): Promise<Effect[]> => {
+    if (client.state !== 'connected' || detached || left) return [];
+    const answer = await client.call<unknown>(EDGE_TRAY_METHODS.act, {
+      action,
+      ids,
+      ...(recipe !== undefined && { recipe }),
+    });
+    return isRecord(answer) && Array.isArray(answer.effects)
+      ? (answer.effects as Effect[])
+      : [];
+  };
+
+  /** Does something with the tray's rows, and carries out what the core
+   *  answers. */
+  const actOnTray = (
+    action: TrayAction,
+    ids: string[],
+    recipe?: string,
+  ): void => {
+    askTray(action, ids, recipe)
+      .then(async (effects) => {
+        if (effects.length > 0) await carryOut?.(effects);
+      })
+      .catch(failed(`The tray’s files: ${action} failed`));
   };
 
   /** Redraws the menu bar icon as the core now wants it, and tells the
@@ -330,6 +389,7 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
     switch (asked.request) {
       case 'turnOn':
         now.turnOn();
+        turnTrayOn();
         return;
       case 'turnOff':
         releaseItems();
@@ -439,12 +499,6 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         overlays?.hide(id);
         return;
       }
-      case EDGE_TRAY_REQUESTS.show:
-        edgeTray?.show();
-        return;
-      case EDGE_TRAY_REQUESTS.hide:
-        edgeTray?.hide();
-        return;
       case 'effects': {
         const { id, effects } = asked;
         if (!isId(id) || !Array.isArray(effects)) break;
@@ -493,7 +547,9 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         return;
       }
       case SCREEN_TOPICS.edgeTray: {
-        const given = edgeTrayStateOf(data);
+        // Files can be put in the tray while the launcher is off, by a
+        // capture's card, say: it stays closed all the same.
+        const given = trayOn ? edgeTrayStateOf(data) : null;
         if (given) edgeTray?.setState(given);
         return;
       }
@@ -540,18 +596,6 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
           return null;
         });
       if (lines && mine === joining && !detached && !left) setGauges(lines);
-    }
-    // The tray as it is now, the same way; a core from before it has none.
-    if ((deps.topics as readonly string[]).includes(SCREEN_TOPICS.edgeTray)) {
-      const tray = await client
-        .call(EDGE_TRAY_REQUESTS.state)
-        .then(edgeTrayStateOf, (error: unknown) => {
-          failed('The tray couldn’t be asked for')(error);
-          return null;
-        });
-      if (tray && mine === joining && !detached && !left) {
-        edgeTray?.setState(tray);
-      }
     }
   };
 
@@ -729,21 +773,30 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
       if (edgeTray) throw new Error('The tray has a screen already.');
       edgeTray = screen;
     },
-    edgeTrayDropped: (paths) => send(EDGE_TRAY_REQUESTS.dropped, { paths }),
-    edgeTrayRemove: (ids) => send(EDGE_TRAY_REQUESTS.remove, { ids }),
-    edgeTrayClear: () => send(EDGE_TRAY_REQUESTS.clear),
-    edgeTraySend(ids, toolId) {
-      const act = carryOut;
-      if (client.state !== 'connected' || !act || detached || left) return;
-      // Answered as a run is: what the screen is to do then (open the
-      // tool with the files, say).
-      client
-        .call<unknown>(EDGE_TRAY_REQUESTS.send, { ids, toolId })
-        .then(async (answer) => {
-          if (!isRecord(answer) || !Array.isArray(answer.effects)) return;
-          await act(answer.effects as Effect[]);
-        })
-        .catch(failed('The files couldn’t be sent to the tool'));
+    edgeTrayAdd: async (paths) => {
+      if (client.state !== 'connected' || detached || left) return null;
+      try {
+        return trayNoteOf(await client.call(EDGE_TRAY_METHODS.add, { paths }));
+      } catch (error) {
+        failed('The files couldn’t be put in the tray')(error);
+        return null;
+      }
+    },
+    edgeTrayRemove: (ids) => send(EDGE_TRAY_METHODS.remove, { ids }),
+    edgeTrayClear: () => send(EDGE_TRAY_METHODS.clear),
+    edgeTrayAct: (action, ids) => actOnTray(action, ids),
+    edgeTrayFiles: async (action, ids) => {
+      try {
+        const effects = await askTray(action, ids);
+        return effects.flatMap((effect) =>
+          effect.kind === 'dragOut' || effect.kind === 'airDrop'
+            ? effect.files
+            : [],
+        );
+      } catch (error) {
+        failed('The tray’s files couldn’t be handed over')(error);
+        return [];
+      }
     },
     edgeTrayRecipes: async () => {
       if (client.state !== 'connected' || detached || left) return [];
@@ -752,23 +805,9 @@ export function connectedScreen(deps: ConnectedScreenDeps): LauncherLink {
         ? answer.recipes
         : [];
     },
-    edgeTrayRecipe(ids, recipeId) {
-      const act = carryOut;
-      if (client.state !== 'connected' || !act || detached || left) return;
-      // Answered with what the screen is to do then: the form of what the
-      // recipe asks at each run, or the launcher with its card.
-      client
-        .call<unknown>('launcher.edgeTray.act', {
-          action: 'recipe',
-          ids,
-          recipe: recipeId,
-        })
-        .then(async (answer) => {
-          if (!isRecord(answer) || !Array.isArray(answer.effects)) return;
-          await act(answer.effects as Effect[]);
-        })
-        .catch(failed('The files couldn’t be run through the recipe'));
-    },
+    // Answered with the form of what the recipe asks at each run, or the
+    // launcher with its card.
+    edgeTrayRecipe: (ids, recipeId) => actOnTray('recipe', ids, recipeId),
     refresh() {
       if (face && !detached && !left) report(ownContext(face));
     },

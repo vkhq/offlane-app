@@ -26,7 +26,10 @@ import type { ReadingLine } from 'offlane-core/shared/launcher/readAloud';
 import type { GridInput } from 'offlane-core/shared/windows/grid';
 
 import { gaugeLinesOf, gaugeMenuOf } from '../../../shared/launcher/gauges';
-import type { EdgeTrayState } from '../../../shared/launcher/edgeTray';
+import type {
+  EdgeTrayState,
+  TrayAction,
+} from 'offlane-core/shared/launcher/edgeTray';
 import type { OverlayView } from '../../../shared/launcher/overlay';
 import { PREPARING_IPC } from '../../../shared/launcher/preparing';
 import {
@@ -67,14 +70,15 @@ export interface OverlayScreen {
   hideAll(): void;
 }
 
+/** What the tray's own window does with files, once told where they are. */
+export type EdgeTrayHandOver = Extract<TrayAction, 'drag' | 'airdrop'>;
+
 /** The screen's Top-Edge Tray, as the service's word reaches it. */
 export interface EdgeTrayScreen {
-  /** What the tray is now: whether it is on, and what it holds. */
+  /** What the tray holds now. It is on from then until it is told `off`. */
   setState(state: EdgeTrayState): void;
-  /** Opens it with the keys, as a command does. */
-  show(): void;
-  hide(): void;
-  /** Off and closed: the service that says what it holds can't. */
+  /** Off and closed: the launcher is off, or the service that says what the
+   *  tray holds can't. */
   off(): void;
 }
 
@@ -172,14 +176,19 @@ export interface LauncherLink {
   /** Gives the Top-Edge Tray the service speaks of somewhere to show.
    *  Once. */
   edgeTray(screen: EdgeTrayScreen): void;
-  /** Files let go of on the tray, by their paths. */
-  edgeTrayDropped(paths: string[]): void;
+  /** Files let go of on the tray, by their paths; what the service says of
+   *  it (how many were added, or that it is full), if anything. */
+  edgeTrayAdd(paths: string[]): Promise<string | null>;
   /** Rows taken out of the tray. */
   edgeTrayRemove(ids: string[]): void;
   /** Everything taken out of it. */
   edgeTrayClear(): void;
-  /** Rows sent to a tool, and what the service decided then carried out. */
-  edgeTraySend(ids: string[], toolId: string): void;
+  /** Something done with rows, by their ids, and what the service decided
+   *  then carried out. */
+  edgeTrayAct(action: 'open' | 'reveal' | 'tool', ids: string[]): void;
+  /** The files of rows to be dragged out of the tray's own window, or
+   *  shared over it, looked for first; none where they can't be. */
+  edgeTrayFiles(action: EdgeTrayHandOver, ids: string[]): Promise<string[]>;
   /** The person's recipes, as the core lists them, for the tray's menus;
    *  none where they can't be read. */
   edgeTrayRecipes(): Promise<unknown[]>;
@@ -321,10 +330,11 @@ export function localLink(
     overlayInput: () => {},
     // Nor the tray, whose files only the core's own process keeps.
     edgeTray: () => {},
-    edgeTrayDropped: () => {},
+    edgeTrayAdd: () => Promise.resolve(null),
     edgeTrayRemove: () => {},
     edgeTrayClear: () => {},
-    edgeTraySend: () => {},
+    edgeTrayAct: () => {},
+    edgeTrayFiles: () => Promise.resolve([]),
     edgeTrayRecipes: () => Promise.resolve([]),
     edgeTrayRecipe: () => {},
     // The service asks the screen itself whenever it needs to know.

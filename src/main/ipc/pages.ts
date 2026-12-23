@@ -723,8 +723,9 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [LAUNCHER_IPC.viewPatch]: 'launcher',
   [LAUNCHER_IPC.pushView]: 'launcher',
   [LAUNCHER_IPC.held]: 'launcher',
-  // What the core's Top-Edge Tray holds, by name and never by path, after
-  // each change to it.
+  // What the core's Top-Edge Tray holds, after each change to it. Main
+  // keeps it for the tray, and hands it to no page (see MAINS_OWN in
+  // adapter.ts).
   [LAUNCHER_IPC.edgeTray]: 'launcher',
   [LAUNCHER_IPC.jobs]: 'launcher',
   [LAUNCHER_IPC.finished]: 'launcher',

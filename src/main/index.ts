@@ -29,7 +29,6 @@ import { pathToFileURL } from 'node:url';
 
 import { displayName } from 'offlane-core/shared/brand';
 import { launcherTopicNames } from 'offlane-core/shared/core/launcherApi';
-import { EDGE_TRAY_TOPIC } from '../shared/launcher/edgeTray';
 import {
   LOCAL_CONNECTION,
   localOwner,
@@ -971,11 +970,7 @@ function overSocket(): AppCore {
       if (process.platform === 'darwin') {
         screen = connectedScreen({
           client: lasting,
-          // The tray's topic is the screen's own: named here until the
-          // core lists it, and followed only once the core says it.
-          topics: [...new Set([...launcherTopicNames, EDGE_TRAY_TOPIC])].filter(
-            (topic) => api.topics.has(topic),
-          ) as Topic[],
+          topics: launcherTopicNames.filter((topic) => api.topics.has(topic)),
           pageTopics: pageTopics(api, 'launcher'),
           log,
         });
