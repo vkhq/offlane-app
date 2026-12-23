@@ -13,6 +13,7 @@ import { defaultDelay, gifDelays, gifPlays } from 'offlane-core/shared/gif';
 import { clock } from 'offlane-core/shared/tools';
 import { LoaderCircle, Play, X } from '../components/icons';
 import { Pause } from './playerIcons';
+import { playsOnSpace, takesSpace } from './spaceKey';
 
 // GIFs, played in the page: decoded frame by frame with WebCodecs'
 // ImageDecoder and drawn on a canvas, so they can be paused, stepped and
@@ -247,11 +248,14 @@ export function GifScrubber({
   info,
   index,
   onSeek,
+  onToggle,
   tone = 'light',
 }: {
   info: GifInfo;
   index: number;
   onSeek: (frame: number) => void;
+  /** Plays and pauses, for Space once the bar was pressed. */
+  onToggle: () => void;
   /** Light on a card, dark over a picture. */
   tone?: 'light' | 'dark';
 }) {
@@ -300,6 +304,7 @@ export function GifScrubber({
       aria-valuenow={index + 1}
       aria-valuetext={`Frame ${index + 1} of ${info.frames}, ${clock(at)} of ${clock(total)}`}
       onPointerDown={onPointerDown}
+      onKeyDown={playsOnSpace(onToggle)}
       className="group relative flex h-4 min-w-0 flex-1 touch-none items-center"
     >
       <span
@@ -363,15 +368,15 @@ export function GifPlayerModal({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const onButton =
-        event.target instanceof Element && event.target.closest('button');
       switch (event.key) {
         case 'Escape':
           onClose();
           break;
         case ' ':
         case 'k':
-          if (onButton && event.key === ' ') return;
+          if (event.key === ' ' && takesSpace(event.target, frame.current)) {
+            return;
+          }
           toggle();
           break;
         case 'ArrowLeft':
@@ -461,6 +466,7 @@ export function GifPlayerModal({
               info={info}
               index={index}
               tone="dark"
+              onToggle={toggle}
               onSeek={(at) => {
                 stop();
                 seek(at);

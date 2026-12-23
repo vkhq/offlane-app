@@ -5,6 +5,7 @@ import { clock } from 'offlane-core/shared/tools';
 import type { MediaRef, PlaybackSource } from 'offlane-core/shared/types';
 import { LoaderCircle, Play } from '../components/icons';
 import { Pause } from './playerIcons';
+import { takesSpace } from './spaceKey';
 
 /** A file as an editor keys it: the same file is the same key, whatever
  *  object names it. */
@@ -51,9 +52,9 @@ export function useEditorVideo(media: MediaRef | null) {
 /**
  * Playing an editor's video: where it has played to, how long it is,
  * whether it is playing, and its size as the element reports it (for when
- * the player didn't say). Space plays and pauses anywhere on the page but
- * in a field, button or menu. Spread `videoProps` on the <video>; a new
- * file (`mediaKey`) starts from its beginning.
+ * the player didn't say). Space plays and pauses unless the focus is on a
+ * control that uses it (see takesSpace). Spread `videoProps` on the
+ * <video>; a new file (`mediaKey`) starts from its beginning.
  */
 export function useEditorPlayback(mediaKey: string) {
   const video = useRef<HTMLVideoElement>(null);
@@ -97,14 +98,7 @@ export function useEditorPlayback(mediaKey: string) {
     const listen = (event: KeyboardEvent) => {
       if (event.key !== ' ' || event.repeat || event.defaultPrevented) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target?.closest(
-          'input, textarea, select, button, a, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="slider"]',
-        )
-      ) {
-        return;
-      }
+      if (takesSpace(event.target)) return;
       event.preventDefault();
       toggleRef.current();
     };

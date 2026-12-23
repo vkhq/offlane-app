@@ -31,6 +31,7 @@ import {
   PictureInPicture,
   Seek,
 } from './playerIcons';
+import { playsOnSpace, takesSpace } from './spaceKey';
 
 /** Where readying a file to play has got to. */
 export type PlaybackState =
@@ -356,8 +357,8 @@ export function PlayerModal({
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const v = video.current;
-      // A focused button or slider in the player takes Space and the
-      // arrows itself; one left focused on the page behind does not.
+      // A focused slider in the player takes the arrows itself; one left
+      // focused on the page behind does not (see takesSpace for Space).
       const found = (event.target as HTMLElement | null)?.closest(
         'button, input',
       );
@@ -369,7 +370,9 @@ export function PlayerModal({
           return;
         case ' ':
         case 'k':
-          if (control && event.key === ' ') return;
+          if (event.key === ' ' && takesSpace(event.target, frame.current)) {
+            return;
+          }
           toggle();
           break;
         case 'ArrowLeft':
@@ -635,6 +638,7 @@ export function PlayerModal({
                 buffered={buffered}
                 preview={state.url}
                 ratio={ratio}
+                onToggle={toggle}
                 onSeek={(to) => {
                   if (video.current) video.current.currentTime = to;
                   setTime(to);
@@ -767,6 +771,7 @@ function Scrubber({
   preview,
   ratio,
   onSeek,
+  onToggle,
 }: {
   time: number;
   duration: number;
@@ -775,6 +780,8 @@ function Scrubber({
   preview?: string;
   ratio: number;
   onSeek: (time: number) => void;
+  /** Plays and pauses, for Space while the bar has the focus. */
+  onToggle: () => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const still = useRef<HTMLVideoElement>(null);
@@ -812,6 +819,7 @@ function Scrubber({
       aria-valuemax={Math.round(duration)}
       aria-valuenow={Math.round(time)}
       aria-valuetext={`${clock(time, duration)} of ${clock(duration, duration)}`}
+      onKeyDown={playsOnSpace(onToggle)}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         if (duration) onSeek(at(event) * duration);

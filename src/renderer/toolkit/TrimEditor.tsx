@@ -23,6 +23,7 @@ import {
   Plus,
 } from '../components/icons';
 import { PlayButton, useEditorVideo } from './editorVideo';
+import { playsOnSpace, takesSpace } from './spaceKey';
 import type { ToolEditorProps } from './standardTool';
 import { iconButton, smallButton } from './styles';
 
@@ -545,9 +546,11 @@ export function TrimEditor({
   useEffect(() => {
     const listen = (event: globalThis.KeyboardEvent) => {
       // Not if a handle (nudged by its arrows) or a field, button or menu
-      // has it, nor with a modifier.
+      // has it, nor with a modifier; and Space not if any control that
+      // uses it has the focus, wherever in the window.
       if (event.defaultPrevented) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === ' ' && takesSpace(event.target)) return;
       const target = event.target as HTMLElement | null;
       if (
         target?.closest(
@@ -1115,7 +1118,8 @@ export function TrimEditor({
                   aria-valuemax={duration}
                   aria-valuenow={time}
                   aria-valuetext={clock(time)}
-                  // Its keys are the editor's (see onKey).
+                  // Its arrows are the editor's (see onKey).
+                  onKeyDown={playsOnSpace(toggle)}
                   onPointerDown={(event) => follow(event, seek)}
                   className={`pointer-events-auto absolute top-0 grid h-5 cursor-ew-resize place-items-center rounded-md bg-accent-fill text-[11px] font-semibold text-accent-ink tabular-nums shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                     dragging ? 'opacity-0' : ''

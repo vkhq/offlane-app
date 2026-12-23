@@ -95,6 +95,7 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
             <GifScrubber
               info={info}
               index={index}
+              onToggle={toggle}
               onSeek={(at) => {
                 stop();
                 seek(at);

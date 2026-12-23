@@ -19,6 +19,7 @@ import {
   footShift,
   revealShift,
 } from './canvasReveal';
+import { takesSpace } from './spaceKey';
 
 /**
  * Where the canvas is looked at from: `x` is where, across the window, the
@@ -184,12 +185,6 @@ const onBackground = (target: EventTarget | null) =>
   !target.closest(
     '[data-canvas-node],button,a,input,textarea,select,label,[role="menu"],[role="listbox"]',
   );
-
-/** Whether a key press is the page's, not a field's or a button's. */
-const typing = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName));
 
 /** How many canvases are on screen. Counted, as a tab's new page can mount
  *  before the old one's unmounts. */
@@ -445,7 +440,7 @@ export function Canvas({ children }: { children: ReactNode }) {
         // An editor's Space (play and pause) comes first.
         event.defaultPrevented ||
         !ours ||
-        typing(target) ||
+        takesSpace(target) ||
         document.querySelector('[aria-modal="true"]')
       ) {
         return;

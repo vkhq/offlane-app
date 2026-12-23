@@ -641,7 +641,12 @@ function TabItem({
             aria-selected={leaving ? undefined : active}
             tabIndex={leaving ? -1 : 0}
             title={tip}
-            onKeyDown={(event) => event.key === 'Enter' && onSelect(tab.id)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              // Space would scroll the page too.
+              event.preventDefault();
+              onSelect(tab.id);
+            }}
             className="flex min-w-0 flex-1 items-center gap-2 outline-none"
           >
             {work ? (
