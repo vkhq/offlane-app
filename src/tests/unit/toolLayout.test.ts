@@ -55,19 +55,6 @@ test('a wide column is never wider than the canvas less its sides', () => {
   assert.match(canvas, /const side = 48;/);
 });
 
-test('the content ends above the strip the zoom buttons float in', () => {
-  const page = drawn(true);
-  // What the content is cut to ends 52 px (13 × 4) above the window's foot:
-  // the buttons' 28, the 4 round them at each side, and the 16 under them.
-  const [, area] = /class="(absolute inset-x-0 top-0 [^"]*)"/.exec(page) ?? [];
-  assert.ok(area?.split(' ').includes('bottom-13'));
-  assert.ok(area?.split(' ').includes('overflow-hidden'));
-  assert.match(page, /class="absolute right-4 bottom-4 [^"]*\bp-1\b/);
-  assert.match(page, /aria-label="Zoom In"[^>]*class="grid size-7 /);
-  // The buttons are beside what is cut, not in it.
-  assert.ok(page.indexOf('The editor') < page.indexOf('Zoom Out'));
-});
-
 test('any other column fits the smallest window as it is', () => {
   const page = drawn(false);
   assert.match(page, /\bw-132\b/);

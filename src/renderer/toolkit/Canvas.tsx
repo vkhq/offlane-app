@@ -227,8 +227,8 @@ function zoomKeyAction(event: KeyboardEvent) {
  */
 export function Canvas({ children }: { children: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
-  /** What the content is drawn in: the window less the zoom buttons'
-   *  strip. */
+  /** What the content is drawn in: the whole window, or while a foot is
+   *  held the window less the zoom buttons' strip. */
   const area = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   /** What the camera moves, drawn where it is now. */
@@ -265,6 +265,9 @@ export function Canvas({ children }: { children: ReactNode }) {
 
   /** The cards' feet kept in view, and how far each is from its place. */
   const feet = useRef(new Map<HTMLElement, number>()).current;
+  /** Whether there is one on the page, so the content is cut off above the
+   *  zoom buttons for it to end there. */
+  const [cut, setCut] = useState(false);
   const placeFeet = () => {
     const seen = area.current;
     if (!seen || !camera) return;
@@ -383,7 +386,9 @@ export function Canvas({ children }: { children: ReactNode }) {
   // or scrolled into view) pans it instead, so the camera stays the one
   // place it is moved.
   useEffect(() => {
-    const view = area.current;
+    // What is cut off is what scrolls: the window, or the area while a
+    // foot is held.
+    const view = cut ? area.current : viewport.current;
     if (!view) return;
     const onScroll = () => {
       const dx = view.scrollLeft;
@@ -395,7 +400,7 @@ export function Canvas({ children }: { children: ReactNode }) {
     };
     view.addEventListener('scroll', onScroll);
     return () => view.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [cut]);
 
   // Cmd +, − and 0 (Ctrl elsewhere) zoom the canvas while it is on screen,
   // as its corner buttons do; the main process then holds them back from
@@ -509,9 +514,11 @@ export function Canvas({ children }: { children: ReactNode }) {
       },
       holdFoot: (foot) => {
         feet.set(foot, 0);
+        setCut(true);
         placeFeetRef.current();
         return () => {
           feet.delete(foot);
+          setCut(feet.size > 0);
           placeFeetRef.current();
         };
       },
@@ -645,13 +652,18 @@ export function Canvas({ children }: { children: ReactNode }) {
           grabbing ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
         }`}
       >
-        {/* The content ends above the strip the zoom buttons float in (their
-            height and the room under them), fading out as it goes under, so
-            they never cover any of it. Not while a card's foot is held
-            there: it is whole. */}
+        {/* On a page with a held foot, the content ends above the strip the
+            zoom buttons float in (their height and the room under them),
+            fading out as it goes under, but not where the foot is: that is
+            whole. On any other page it runs to the window's edge: cut off
+            above it, the tool's own button could be lost. */}
         <div
           ref={area}
-          className="absolute inset-x-0 top-0 bottom-13 overflow-hidden mask-[linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)] data-whole:mask-none"
+          className={
+            cut
+              ? 'absolute inset-x-0 top-0 bottom-13 overflow-hidden mask-[linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)] data-whole:mask-none'
+              : 'absolute inset-0'
+          }
         >
           <div
             ref={lens}
