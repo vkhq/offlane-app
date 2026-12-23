@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { SettingValue, ToolPreview } from 'offlane-core/shared/tools';
 import type { MediaRef, SavedFile } from 'offlane-core/shared/types';
@@ -32,9 +32,10 @@ export type ToolPreviewState = {
 /**
  * A tool's preview of what it will make from `media` with `values` (see
  * ToolsApi.makePreview), and the file chosen for each file option in
- * `attachments`, made again once they rest after a change, the one being
- * made stopped. Stopped too when the page goes. Where it is too large to
- * send, each of `smaller` is tried in turn.
+ * `attachments`, made again once they rest after a change. The one under way
+ * is cancelled at the change itself, and when the page goes for whatever
+ * reason, and its answer is dropped. Where the core says it is too large,
+ * each of `smaller` is tried in turn.
  */
 export function useToolPreview(
   toolId: string,
@@ -43,7 +44,9 @@ export function useToolPreview(
   attachments: Record<string, File | SavedFile> = {},
   smaller: readonly SmallerTry[] = [],
 ): ToolPreviewState {
-  const id = useMemo(() => crypto.randomUUID(), []);
+  /** The preview under way, by its id, or '' for none. Each has an id of its
+   *  own, so one given up can never be taken for the one after it. */
+  const underWay = useRef('');
   const [state, setState] = useState<ToolPreviewState>({
     preview: null,
     said: '',
@@ -76,6 +79,8 @@ export function useToolPreview(
             // before was too large: never started.
             if (!live) throw new Error('Cancelled');
             setState((current) => ({ ...current, percent: null }));
+            const id = crypto.randomUUID();
+            underWay.current = id;
             return window.tools.makePreview(
               id,
               toolId,
@@ -87,20 +92,23 @@ export function useToolPreview(
         )
         .then(
           ({ made: preview, said }) => {
-            if (live)
-              setState({
-                preview,
-                said,
-                busy: false,
-                percent: null,
-                error: '',
-              });
+            if (!live) return;
+            underWay.current = '';
+            setState({
+              preview,
+              said,
+              busy: false,
+              percent: null,
+              error: '',
+            });
           },
           (error: unknown) => {
             const message =
               error instanceof Error ? error.message : String(error);
-            // Stopped for a newer one, which will answer instead.
-            if (!live || message === 'Cancelled') return;
+            // Given up: a newer one will answer instead, or the page is gone.
+            if (!live) return;
+            underWay.current = '';
+            if (message === 'Cancelled') return;
             setState((current) => ({
               ...current,
               busy: false,
@@ -113,6 +121,9 @@ export function useToolPreview(
     return () => {
       live = false;
       window.clearTimeout(timer);
+      const id = underWay.current;
+      underWay.current = '';
+      if (id) void window.tools.cancelPreview(id).catch(() => {});
     };
     // Again only when what it is made from changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,18 +132,12 @@ export function useToolPreview(
   useEffect(
     () =>
       window.tools.onPreviewProgress((progress) => {
-        if (progress.id !== id) return;
+        if (progress.id !== underWay.current) return;
         setState((current) =>
           current.busy ? { ...current, percent: progress.percent } : current,
         );
       }),
-    [id],
-  );
-
-  // Gone from the page: stop any preview still being made.
-  useEffect(
-    () => () => void window.tools.cancelPreview(id).catch(() => {}),
-    [id],
+    [],
   );
 
   return state;

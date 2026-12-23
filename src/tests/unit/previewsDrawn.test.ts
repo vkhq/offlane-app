@@ -2,7 +2,8 @@
 // The three tools that show a preview draw it from the answer as it really
 // comes: bytes that have been through JSON, made bytes again by main. Where
 // there is no preview, each says so on the page, and that the run can still
-// be saved.
+// be saved. One given up, as an option changes or the page goes, is
+// cancelled there and then, and its answer never shown.
 //
 // There is no browser here, so each is drawn into a small fake page. Its
 // ImageDecoder and pictures refuse what isn't bytes, as Chromium's do.
@@ -257,5 +258,152 @@ describe('Remove Background’s preview', async () => {
     });
     assert.equal(said(box), 'No subject was found.');
     await done();
+  });
+});
+
+describe('A preview given up', async () => {
+  const { GifPreview } = await import('../../renderer/toolkit/GifPreview');
+  const settled = () =>
+    act(async () => new Promise((resolve) => setTimeout(resolve, 650)));
+  /** Bytes of several MB, told apart by what they are filled with. */
+  const large = (fill: number) => new Uint8Array(6 * 1024 * 1024).fill(fill);
+
+  /** Video to GIF's preview on a page whose core answers when told to. */
+  async function drawn() {
+    type Answer = { bytes: Uint8Array; size: number };
+    const made: {
+      id: string;
+      values: Record<string, unknown>;
+      answer: (bytes: Uint8Array) => Promise<void>;
+      fail: (words: string) => Promise<void>;
+    }[] = [];
+    const cancelled: string[] = [];
+    let tell: (progress: { id: string; percent: number }) => void = () => {};
+    Object.assign(globalThis.window, {
+      tools: {
+        makePreview: (
+          id: string,
+          _tool: string,
+          _media: unknown,
+          values: Record<string, unknown>,
+        ) =>
+          new Promise<Answer>((resolve, reject) => {
+            made.push({
+              id,
+              values,
+              answer: (bytes) =>
+                act(async () => resolve({ bytes, size: bytes.length })),
+              fail: (words) => act(async () => reject(new Error(words))),
+            });
+          }),
+        cancelPreview: async (id: string) => void cancelled.push(id),
+        onPreviewProgress: (told: typeof tell) => {
+          tell = told;
+          return () => {};
+        },
+      },
+    });
+    const { createRoot } = await import('react-dom/client');
+    const box = page.createElement('div');
+    page.body.appendChild(box);
+    const root = createRoot(box as never);
+    const media = { source: 'file', token: 'film' };
+    const show = (end: number) =>
+      act(async () =>
+        root.render(
+          createElement(GifPreview as ComponentType<Record<string, unknown>>, {
+            toolId: 'video-to-gif',
+            media,
+            files: [{}],
+            values: { width: '640 px', frameRate: '15 fps', start: 0, end },
+            attachments: {},
+          }),
+        ),
+      );
+    return {
+      box,
+      made,
+      cancelled,
+      show,
+      progress: (id: string, percent: number) =>
+        act(async () => tell({ id, percent })),
+      leave: () => act(async () => root.unmount()),
+    };
+  }
+
+  test('one of several MB is shown as chosen, with nothing smaller tried', async () => {
+    const { box, made, cancelled, show, leave } = await drawn();
+    await show(8);
+    await settled();
+    await made[0]!.answer(large(1));
+    assert.equal(made.length, 1);
+    assert.equal(drawnFrom.length, 1);
+    assert.equal(drawnFrom[0]!.length, 6 * 1024 * 1024);
+    assert.match(box.textContent, /320 × 180 px/);
+    await leave();
+    // It was whole: there was nothing left to cancel.
+    assert.deepEqual(cancelled, []);
+  });
+
+  test('an option changed cancels it at once, and only the next is shown', async () => {
+    const { box, made, cancelled, show, progress, leave } = await drawn();
+    await show(8);
+    await settled();
+    await show(4);
+    assert.deepEqual(cancelled, [made[0]!.id]);
+    // Its answer and its progress come all the same, and are dropped.
+    await made[0]!.answer(large(1));
+    await progress(made[0]!.id, 73);
+    assert.equal(drawnFrom.length, 0);
+    assert.doesNotMatch(box.textContent, /73%/);
+
+    await settled();
+    assert.equal(made.length, 2);
+    assert.notEqual(made[1]!.id, made[0]!.id);
+    await progress(made[1]!.id, 41);
+    assert.match(box.textContent, /41%/);
+    await made[1]!.answer(large(2));
+    assert.deepEqual(
+      drawnFrom.map((bytes) => bytes[0]),
+      [2],
+    );
+    assert.deepEqual(cancelled, [made[0]!.id]);
+    await leave();
+  });
+
+  test('the page going cancels it, and nothing more is made', async () => {
+    const { made, cancelled, show, leave } = await drawn();
+    await show(8);
+    await settled();
+    await leave();
+    assert.deepEqual(cancelled, [made[0]!.id]);
+    // Even one that was too large, which would have been tried smaller.
+    await made[0]!.fail(TOO_LARGE);
+    await settled();
+    assert.equal(made.length, 1);
+    assert.equal(drawnFrom.length, 0);
+  });
+
+  test('the page going before the options rest makes none', async () => {
+    const { made, cancelled, show, leave } = await drawn();
+    await show(8);
+    await leave();
+    await settled();
+    assert.equal(made.length, 0);
+    assert.deepEqual(cancelled, []);
+  });
+
+  test('one too large is tried smaller, with an id of its own', async () => {
+    const { box, made, cancelled, show, leave } = await drawn();
+    await show(8);
+    await settled();
+    await made[0]!.fail(TOO_LARGE);
+    assert.equal(made.length, 2);
+    assert.notEqual(made[1]!.id, made[0]!.id);
+    assert.equal(made[1]!.values.width, '320 px');
+    await made[1]!.answer(gif);
+    assert.match(box.textContent, /Shown at most 320 px wide/);
+    await leave();
+    assert.deepEqual(cancelled, []);
   });
 });

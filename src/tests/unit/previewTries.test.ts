@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Video to GIF's preview where the GIF is too large to be sent to the page:
+// Video to GIF's preview where the core says the GIF is too large to show:
 // smaller ones are tried in turn, each saying how it differs from what will
 // be saved, and only if none fits is it said that there is no preview.
 import assert from 'node:assert/strict';
@@ -12,6 +12,7 @@ import {
   gifPreviewTries,
   noPreview,
   TOO_LARGE,
+  TOO_LARGE_TO_SEND,
 } from '../../renderer/toolkit/previewTries';
 
 const chosen = {
@@ -54,13 +55,13 @@ describe('the smaller GIFs tried', () => {
 
 describe('the first that fits', () => {
   /** A maker whose GIFs are too large until the try `fits`. */
-  const maker = (fits: number) => {
+  const maker = (fits: number, words = TOO_LARGE) => {
     const asked: unknown[] = [];
     return {
       asked,
       make: async (values: unknown) => {
         asked.push(values);
-        if (asked.length <= fits) throw new Error(TOO_LARGE);
+        if (asked.length <= fits) throw new Error(words);
         return 'gif';
       },
     };
@@ -81,6 +82,15 @@ describe('the first that fits', () => {
     const { said } = await firstThatFits(chosen, tries, make);
     assert.equal(said, tries[1]!.said);
     assert.equal(asked.length, 3);
+  });
+
+  test('an older core’s words for too large are known too', async () => {
+    const tries = gifPreviewTries(chosen);
+    const { asked, make } = maker(1, TOO_LARGE_TO_SEND);
+    const { said } = await firstThatFits(chosen, tries, make);
+    assert.equal(said, tries[0]!.said);
+    assert.equal(asked.length, 2);
+    assert.equal(previewError(TOO_LARGE_TO_SEND, 'GIF'), noPreview('GIF'));
   });
 
   test('with none, says the GIF can still be saved', async () => {

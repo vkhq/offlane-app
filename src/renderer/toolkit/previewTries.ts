@@ -1,4 +1,4 @@
-// What a preview falls back on when it is too large to be sent to the page.
+// What a preview falls back on when the core says it is too large.
 // Video to GIF's is made smaller, then of its first seconds only. The GIF
 // itself is still saved as chosen, so each says what is different about
 // what is shown. Apart from the page so the unit tests load it without one.
@@ -12,8 +12,15 @@ export type SmallerTry = {
   said: string;
 };
 
-/** What the core says of a preview too large to send. */
-export const TOO_LARGE = 'The answer was too large to send.';
+/** What the core says of a preview larger than it hands over. */
+export const TOO_LARGE = 'This preview is too large to show.';
+
+/** What an older core says of one too large for the answer it puts it in. */
+export const TOO_LARGE_TO_SEND = 'The answer was too large to send.';
+
+/** Whether the core said a preview is too large, in either way. */
+const isTooLarge = (message: string) =>
+  message === TOO_LARGE || message === TOO_LARGE_TO_SEND;
 
 /** Said when there is no preview to show, though the run itself can go
  *  ahead: `what` is what it saves. */
@@ -52,18 +59,18 @@ export function gifPreviewTries(
 }
 
 /** Why there is no preview, in words for the person. One that only
- *  couldn't be sent says nothing against the run; any other reason is the
- *  tool's own, and stays as it is. */
+ *  couldn't be handed over says nothing against the run; any other reason
+ *  is the tool's own, and stays as it is. */
 export const previewError = (
   error: string,
   what: Parameters<typeof noPreview>[0],
 ) =>
-  error === TOO_LARGE || error === PREVIEW_UNREADABLE ? noPreview(what) : error;
+  isTooLarge(error) || error === PREVIEW_UNREADABLE ? noPreview(what) : error;
 
 /**
  * Makes a preview as chosen, or else the first of `tries` that isn't too
- * large to send. Any other failure is the answer, as a smaller one would
- * fail the same way.
+ * large. Any other failure is the answer, as a smaller one would fail the
+ * same way.
  */
 export async function firstThatFits<T>(
   chosen: Record<string, SettingValue>,
@@ -75,7 +82,7 @@ export async function firstThatFits<T>(
     try {
       return { made: await make(values), said };
     } catch (error) {
-      if (!(error instanceof Error) || error.message !== TOO_LARGE) throw error;
+      if (!(error instanceof Error) || !isTooLarge(error.message)) throw error;
       last = error;
     }
   }

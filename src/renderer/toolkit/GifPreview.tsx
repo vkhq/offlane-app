@@ -15,7 +15,7 @@ import { useToolPreview } from './toolPreview';
  * GIF saves), looping, with its size, frame count and file size. It is
  * made again once the options rest after a change; the last one stays on
  * show, dimmed, until the next is ready. It opens larger in the GIF player.
- * One too large to be sent here is shown smaller, or its first seconds, and
+ * One the core says is too large is shown smaller, or its first seconds, and
  * says so in place of its size: the GIF saved is still the one chosen.
  */
 export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
