@@ -40,23 +40,31 @@ export function watchFocus(page: Window) {
   /** What had been clicked as the window was left: coming back to it gives
    *  the focus back, which is no use of the keyboard. */
   let left: EventTarget | null = null;
+  /** The mouse was last used on something else than what has the focus. */
+  let elsewhere = false;
   const onFocus = (event: FocusEvent) => {
     const target = event.target as Element;
     const back = target === left;
     left = null;
     if (back) return;
+    elsewhere = false;
     clicked = target.matches(':focus-visible') ? null : target;
   };
-  const onPress = () => {
+  const onPress = (event: PointerEvent) => {
     // A click that moves no focus, as one on a tab in the tab bar doesn't,
     // leaves it with what the keyboard had reached before: the person has
     // gone on to the mouse all the same. Where it moves, onFocus is next.
-    clicked = page.document.activeElement;
+    const focused = page.document.activeElement;
+    clicked = focused;
+    elsewhere = !focused?.contains(event.target as Node);
   };
   const onKey = (event: globalThis.KeyboardEvent) => {
     // A shortcut, such as the one for the next tab, isn't moving about.
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Tab' || event.key.startsWith('Arrow')) clicked = null;
+    // An arrow after a click on something else moves the film's playhead,
+    // not what the keyboard had reached before the click.
+    if (event.key === 'Tab') clicked = null;
+    else if (event.key.startsWith('Arrow') && !elsewhere) clicked = null;
   };
   const onLeave = () => {
     left = clicked;

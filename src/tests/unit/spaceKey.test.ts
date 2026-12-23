@@ -267,9 +267,13 @@ describe('an editor’s film', () => {
     await fire(other, 'pointerdown', { button: 0 });
     await space(tab);
     assert.equal(plays, 1);
+    // The arrows move the film's playhead, and Space still plays it.
+    await fire(tab, 'keydown', { key: 'ArrowRight' });
+    await space(tab);
+    assert.equal(plays, 2);
     await fire(tab, 'keydown', { key: 'Tab' });
     await space(tab);
-    assert.equal(plays, 1);
+    assert.equal(plays, 2);
   });
   test('a clicked tab is still one after another app was in front', async () => {
     await film();
