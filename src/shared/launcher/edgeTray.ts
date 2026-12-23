@@ -588,13 +588,10 @@ export class EdgeTrayWatch {
     // page then turns it away if it doesn't: until then it is taken to.
     const carrying = this.dragging && !this.turnedAway;
     if (!now.tray || !carrying) this.kept = false;
+    if (!carrying) this.rest = null;
     if (!now.tray) {
       this.awaySince = null;
-      if (carrying) {
-        if (inZone || this.rested(now)) return this.opened();
-      } else {
-        this.rest = null;
-      }
+      if (carrying && (inZone || this.rested(now))) return this.opened();
       if (!down && inZone && now.count > 0) {
         this.zoneSince ??= now.ms;
         if (now.ms - this.zoneSince >= TRAY_HOVER_MS) return this.opened();

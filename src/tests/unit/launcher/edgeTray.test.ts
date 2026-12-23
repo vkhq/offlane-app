@@ -975,6 +975,21 @@ describe('when the tray opens and closes', () => {
     );
   });
 
+  test('a rest there isn’t carried over to the next drag', () => {
+    const watch = openedByDrag();
+    const lower = { ...there, pointer: { x: 1512 + 960, y: -200 + 25 + 40 } };
+    stays(watch, 150, 150, { ...drag, ...lower });
+    // Let go of there, and the tray closes.
+    stays(watch, 200, 850, { dragCount: 1, ...lower });
+    assert.equal(
+      watch.look(look({ buttons: 1, dragCount: 1, ...lower, ms: 900, tray })),
+      'close',
+    );
+    const next = { buttons: 1, dragCount: 2, ...lower };
+    stays(watch, 950, 950 + TRAY_REST_MS - 50, { ...next, tray: null });
+    assert.equal(watch.look(look({ ...next, ms: 950 + TRAY_REST_MS })), 'open');
+  });
+
   test('a drag out of it stays with it, over the top of another display too', () => {
     const watch = openedByDrag();
     stays(watch, 150, 2000, { ...drag, ...there, held: true });
