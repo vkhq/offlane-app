@@ -245,16 +245,16 @@ export class EdgeTray {
   }
 
   /** Shows the share menu for a row's file, once the core has said where it
-   *  is now; `closed` once that has gone, or can't be shown. */
-  private share(id: string, closed: () => void): void {
+   *  is now. Only the menu holds the tray open, not the wait for it: a tray
+   *  closed meanwhile shares nothing. */
+  private share(id: string, opened: () => () => void): void {
     this.deps
       .files('airdrop', [id])
       .then((paths) => {
-        if (paths.length === 0 || !this.shown || !this.window) return closed();
-        this.window.share(paths, closed);
+        if (paths.length === 0 || !this.shown || !this.window) return;
+        this.window.share(paths, opened());
       })
       .catch((error: unknown) => {
-        closed();
         console.warn('[launcher] A held file couldn’t be shared:', error);
       });
   }
@@ -349,7 +349,7 @@ export class EdgeTray {
             this.deps.act(choice, [id]);
             return;
           case TRAY_CHOICE.share:
-            this.share(id, opened());
+            this.share(id, opened);
             return;
           case TRAY_CHOICE.remove:
             this.deps.remove([id]);
@@ -419,7 +419,11 @@ export class EdgeTray {
     const zone = trayZone(display);
     const buttons = drag?.buttons ?? 0;
     // The drag out of it is over once the button is let go.
-    if (this.draggingOut && !(buttons & 1)) this.draggingOut = false;
+    if (this.draggingOut && !(buttons & 1)) {
+      this.draggingOut = false;
+      // One still waiting for its files doesn't begin on a later press.
+      if (drag) this.dragOuts += 1;
+    }
     const look = {
       ms: this.clock() - this.began,
       // Without the drag's state, no drag is seen: only resting opens it.

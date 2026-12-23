@@ -895,6 +895,50 @@ describe('the tray on screen', () => {
     assert.equal(second.still(), false);
   });
 
+  test('one let go of doesn’t begin on a later press, however late it is known', async () => {
+    let answer: (paths: string[]) => void = () => {};
+    const r = fakeTray({
+      files: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    r.tray.setState(holding(PDF));
+    opened(r);
+    r.drag.buttons = 1;
+    r.tray.actFrom(9, { do: 'dragOut', ids: ['a'] });
+    r.pass(100);
+    r.drag.buttons = 0;
+    r.pass(100);
+    r.drag.buttons = 1;
+    r.pass(100);
+    answer([PDF.path]);
+    await settle();
+    assert.deepEqual(r.window().dragged, []);
+  });
+
+  test('a share the core doesn’t answer doesn’t hold the tray open', async () => {
+    let answer: (paths: string[]) => void = () => {};
+    const r = fakeTray({
+      files: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    r.tray.setState(holding(PDF));
+    opened(r);
+    r.tray.actFrom(9, { do: 'menu', id: 'a' });
+    r.window().menus[0].picked('share');
+    r.window().menus[0].closed();
+    r.pointAt(r.away);
+    r.pass(TRAY_LEAVE_MS + 300);
+    assert.equal(r.tray.isShown(), false);
+    // Answered once it has closed, no menu comes from nowhere.
+    answer([PDF.path]);
+    await settle();
+    assert.deepEqual(r.window().shares, []);
+  });
+
   test('a file the core can’t find any more isn’t dragged or shared', async () => {
     const r = fakeTray({ files: async () => [] });
     r.tray.setState(holding(PDF));
