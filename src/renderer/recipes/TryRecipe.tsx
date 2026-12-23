@@ -34,10 +34,11 @@ export function runWords(run: RecipeRunPage): string {
 /**
  * Try It: runs the recipe as it is kept on files the person drops or picks,
  * asking first for what its steps ask for each time, and follows the run:
- * how far it is, what it saved and what failed, with Cancel, Show in Finder
- * and Undo. The files chosen are held until Try, which says under it where
- * the results will be saved, by the recipe's own Results choice. A recipe
- * that has changed since it was kept is saved first.
+ * how far it is, what a step is doing while that can't move, what it saved
+ * and what failed, with Cancel, Show in Finder and Undo. The files chosen
+ * are held until Try, which says under it where the results will be saved,
+ * by the recipe's own Results choice. A recipe that has changed since it was
+ * kept is saved first.
  */
 export function TryRecipe({
   recipe,
@@ -203,6 +204,13 @@ export function TryRecipe({
           {running && (
             <div className="pt-2">
               <ProgressBar value={run.progress} label={`Trying ${run.name}`} />
+              {/* What the step is doing while the bar can't move ("Getting
+                  text recognition ready…"), as a tool's own card says it.
+                  Apart from the percent, so it is read once as it appears,
+                  not again each time the run moves on. */}
+              {run.doing && (
+                <p className="pt-1.5 text-[12px] text-ink-soft">{run.doing}</p>
+              )}
             </div>
           )}
           {run.results.length > 0 && (

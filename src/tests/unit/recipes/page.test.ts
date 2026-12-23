@@ -404,6 +404,15 @@ describe('Try on Files', () => {
       }),
     ],
     ['while running', trial({ ...run, state: 'running', progress: 40 })],
+    [
+      'while a step gets ready',
+      trial({
+        ...run,
+        state: 'running',
+        progress: 0,
+        doing: 'Getting text recognition ready…',
+      }),
+    ],
   ] as const) {
     test(`${name}: light and dark, keyboard and 940 px`, () => {
       themeOnly(shown);

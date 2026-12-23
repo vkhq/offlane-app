@@ -476,6 +476,12 @@ describe('what the page sends', () => {
     );
     assert.deepEqual(shown.failed, [{ file: 'a.mov', step: 1, error: 'x' }]);
   });
+
+  test('what a run’s step is doing reaches the page, and is left out when it has no words', () => {
+    const doing = 'Getting text recognition ready…';
+    assert.equal(runForPage(view({ doing })).doing, doing);
+    assert.ok(!('doing' in runForPage(view())));
+  });
 });
 
 describe('where a recipe’s run would save, asked before it', () => {
