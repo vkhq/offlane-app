@@ -27,6 +27,7 @@ import type {
   SessionStatus,
 } from 'offlane-core/shared/types';
 import { savedFileOf, useSession } from '../sessions';
+import { StartAfreshContext } from '../freshPage';
 import { OpenSeededContext, useTabState, useTabView } from '../tabState';
 import { AskOver } from '../components/StopRunsDialog';
 import { startOverWords, UNSAVED_KEY } from '../components/tabWork';
@@ -375,10 +376,8 @@ export function standardTool<O extends Options>(
 ): StandardToolPage {
   const page: ToolPage = function StandardToolPage({ tool }) {
     const { input, options, action, editor: Editor, list: List } = config;
-    const [values, setValue, resetValues, fitValues] = useToolForm(
-      options,
-      tool.id,
-    );
+    const [values, setValue, resetValues, fitValues, startValuesAgain] =
+      useToolForm(options, tool.id);
     const [items, setItems] = useTabState<Item[]>('items', []);
     /** The file picked for each file option, kept with the tab (sessions
      *  save Files by reference). */
@@ -934,19 +933,12 @@ export function standardTool<O extends Options>(
     const [askingStartOver, setAskingStartOver] = useState<(() => void) | null>(
       null,
     );
+    // The page is drawn anew, as a new tab would show it: what the options,
+    // the editor or anything else here held for this file goes with it.
+    const startAfresh = useContext(StartAfreshContext);
     const startOver = () => {
-      setUnsavedWork(null);
-      setRefusal(null);
-      setOffer(null);
       session.reset();
-      setItems([]);
-      setLink('');
-      recording.reset();
-      setNotice('');
-      setOwn([]);
-      setRounds([]);
-      setChanging(false);
-      setAttachments({});
+      startAfresh?.();
     };
 
     const step = inputSteps[input.kind];
@@ -963,6 +955,16 @@ export function standardTool<O extends Options>(
     const startOverShown = ready || own.length > 0;
     // A tool with a list shows it in place of the files once there are some.
     const listing = !!List && input.kind === 'drop' && items.length > 0;
+
+    /** Changes the files. With the last taken out, the options are as a new
+     *  page has them again: they were chosen for those files, not for the
+     *  next ones. Its results stay. */
+    const changeItems = (next: Item[]) => {
+      setItems(next);
+      if (next.length > 0 || items.length === 0) return;
+      startValuesAgain();
+      setAttachments({});
+    };
 
     // A drop anywhere on the page, or ⌘V outside a field, adds as the drop
     // zone does. Once what it has is kept as it is (it has run, a run is
@@ -1108,7 +1110,7 @@ export function standardTool<O extends Options>(
                 items={items}
                 onItemsChange={(next) => {
                   setOffer(null);
-                  setItems(next);
+                  changeItems(next);
                 }}
                 options={options}
                 values={values}
@@ -1141,7 +1143,7 @@ export function standardTool<O extends Options>(
               onItemsChange={(next) => {
                 setRefusal(null);
                 setOffer(null);
-                setItems(next);
+                changeItems(next);
                 // Adding files starts the session, and puts it in the URL.
                 if (next.length > items.length) session.record();
               }}

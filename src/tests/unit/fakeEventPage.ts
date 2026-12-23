@@ -135,7 +135,10 @@ export class FakeNode {
 /** An element of the fake page, which can take the keys. */
 export class FakeElement extends FakeNode {
   attributes = new Map<string, string>();
-  style: Record<string, string> = {};
+  style = Object.assign({} as Record<string, string>, {
+    setProperty() {},
+    removeProperty() {},
+  });
   scrollTop = 0;
   scrollHeight = 0;
   clientHeight = 0;
@@ -184,7 +187,7 @@ export class FakeElement extends FakeNode {
   }
   matches(selector: string) {
     if (selector === ':focus-visible') return this.ring;
-    return matchesSimple(this, selector);
+    return matchesAny(this, selector);
   }
   closest(selector: string): FakeElement | null {
     if (this.matches(selector)) return this;
@@ -216,42 +219,63 @@ export class FakeElement extends FakeNode {
   }
 }
 
-/** Whether `element` is a match for one simple selector: a tag, an id, an
- *  attribute and `:not(...)` of one, as the cards ask. */
+/** One part of a selector: a tag, an id, attributes, with or without their
+ *  values, `:disabled` and `:not(...)` of those, as the screens ask. */
+const PART =
+  /^(\*|[\w-]+)?((?:#[\w-]+|\[[\w-]+(?:="[^"]*")?\]|:disabled|:not\((?:[^()])*\))*)$/;
+
+/** Whether `element` is a match for one such part. */
 function matchesSimple(element: FakeElement, selector: string): boolean {
-  const not = /^(.*?):not\((.*)\)$/.exec(selector);
-  if (not) {
-    return (
-      (not[1] === '' || matchesSimple(element, not[1]!)) &&
-      !matchesSimple(element, not[2]!)
-    );
+  const [whole, tag, tests] = PART.exec(selector) ?? [];
+  if (whole === undefined) {
+    throw new Error(`Not a selector the fake knows: ${selector}`);
   }
-  const id = /^#([\w-]+)$/.exec(selector);
-  if (id) return element.getAttribute('id') === id[1];
-  const attribute = /^(\w*)\[([\w-]+)\]$/.exec(selector);
-  if (attribute) {
-    return (
-      (!attribute[1] || element.tagName === attribute[1].toUpperCase()) &&
-      element.hasAttribute(attribute[2]!)
-    );
-  }
-  return element.tagName === selector.toUpperCase();
+  if (tag && tag !== '*' && element.tagName !== tag.toUpperCase()) return false;
+  const each = tests!.match(/#[\w-]+|\[[^\]]+\]|:disabled|:not\([^()]*\)/g);
+  return (each ?? []).every((test) => {
+    if (test.startsWith('#'))
+      return element.getAttribute('id') === test.slice(1);
+    if (test === ':disabled') return element.hasAttribute('disabled');
+    if (test.startsWith(':not(')) {
+      return !matchesSimple(element, test.slice(5, -1));
+    }
+    const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(test)!;
+    return value === undefined
+      ? element.hasAttribute(name!)
+      : element.getAttribute(name!) === value;
+  });
 }
 
-/** The elements under `root` matching `selector`, in the page's order: one
- *  simple selector, or an ancestor's and then one under it. */
+/** Whether `element` is a match for a selector: parts under one another, or
+ *  right under with `>`, and lists of them. */
+function matchesAny(element: FakeElement, selector: string): boolean {
+  const under = (at: FakeElement, parts: string[]): boolean => {
+    const last = parts.at(-1)!;
+    if (!matchesSimple(at, last)) return false;
+    const direct = parts.at(-2) === '>';
+    const rest = parts.slice(0, direct ? -2 : -1);
+    if (rest.length === 0) return true;
+    for (let up = at.parentNode; up; up = up.parentNode) {
+      if (up instanceof FakeElement && under(up, rest)) return true;
+      if (direct) return false;
+    }
+    return false;
+  };
+  return selector
+    .split(',')
+    .some((one) => under(element, one.trim().split(/\s+/)));
+}
+
+/** The elements under `root` matching `selector`, in the page's order. */
 function query(root: FakeNode, selector: string): FakeElement[] {
-  const all = (node: FakeNode): FakeElement[] =>
-    node.childNodes.flatMap((child) =>
-      child instanceof FakeElement ? [child, ...all(child)] : all(child),
-    );
-  const [outer, inner] = selector.split(/\s+(?![^(]*\))/);
-  if (inner) {
-    return all(root)
-      .filter((one) => matchesSimple(one, outer!))
-      .flatMap((one) => query(one, inner));
-  }
-  return all(root).filter((one) => matchesSimple(one, outer!));
+  return root.childNodes.flatMap((child) =>
+    child instanceof FakeElement
+      ? [
+          ...(matchesAny(child, selector) ? [child] : []),
+          ...query(child, selector),
+        ]
+      : [],
+  );
 }
 
 /** The fake page itself. */
@@ -285,6 +309,9 @@ export class FakeDocument extends FakeNode {
   }
   querySelector(selector: string): FakeElement | null {
     return query(this, selector)[0] ?? null;
+  }
+  querySelectorAll(selector: string): FakeElement[] {
+    return query(this, selector);
   }
   getSelection() {
     return null;

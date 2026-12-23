@@ -26,20 +26,22 @@ import { SECRET_KEY, useTabState } from '../tabState';
  * in its saved session, so History never holds a password.
  */
 export function useToolForm<O extends Options>(options: O, toolId?: string) {
+  /** What a new page of it starts from. */
+  const first = () => ({
+    ...withoutSecrets(
+      options,
+      startingValues(
+        options,
+        undefined,
+        toolId === undefined ? undefined : rememberedFor(toolId),
+      ),
+    ),
+  });
   // Set as the page first shows, so the record of what it ran with never
   // changes after, whatever is run elsewhere meanwhile.
   const [saved, setSaved] = useTabState<Record<string, SettingValue>>(
     'values',
-    () => ({
-      ...withoutSecrets(
-        options,
-        startingValues(
-          options,
-          undefined,
-          toolId === undefined ? undefined : rememberedFor(toolId),
-        ),
-      ),
-    }),
+    first,
   );
   const [secrets, setSecrets] = useTabState<Record<string, SettingValue>>(
     `${SECRET_KEY}values`,
@@ -85,7 +87,14 @@ export function useToolForm<O extends Options>(options: O, toolId?: string) {
     const kept = withoutSecrets(options, patch);
     setSaved((current) => ({ ...current, ...kept }));
   };
-  return [values as OptionValues<O>, setValue, reset, fit] as const;
+  /** Puts every option as a new page has it, once the files they were
+   *  chosen for have gone. */
+  const startAgain = () => {
+    setSaved(first());
+    setSecrets({});
+    setEdited(false);
+  };
+  return [values as OptionValues<O>, setValue, reset, fit, startAgain] as const;
 }
 
 /** Of `secrets`, only those under keys that still hold a password. */

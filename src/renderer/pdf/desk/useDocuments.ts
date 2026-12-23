@@ -16,7 +16,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { addItems } from '../../toolkit/pageDrops';
 import type { Item } from '../../toolkit/DropZone';
 import { savedFileOf } from '../../sessions';
-import { useTabState } from '../../tabState';
 import {
   type DeskDoc,
   docFrom,
@@ -26,6 +25,7 @@ import {
   openingDoc,
 } from 'offlane-core/shared/pdf/desk';
 import type { PdfId, PdfInfo, PdfOpened } from 'offlane-core/shared/pdf/types';
+import { useGiven } from './useGiven';
 
 /** A file the Desk was given: one dropped or chosen, or one kept with a
  *  session. Links aren't PDFs a Desk can open. */
@@ -70,6 +70,8 @@ export interface Documents {
   close(key: string): void;
   /** Closes every file. */
   closeAll(): void;
+  /** Keeps only `kept` of the files the Desk was opened with, as it opens. */
+  keepOnly(kept: DeskItem[]): void;
   /** Puts the files in the order of `keys`; any not named keep theirs,
    *  after those that are. Only where files can be put in order. */
   order?(keys: readonly string[]): void;
@@ -102,12 +104,7 @@ export function useDocuments({
    *  stay, as it has the same number of pages. */
   onReloaded?: (key: string, keeps: boolean) => void;
 } = {}): Documents {
-  const [stored, setStored] = useTabState<Item[]>('items', []);
-  // Only files: a link a tool page was given elsewhere isn't a PDF here.
-  const items = useMemo(
-    () => stored.filter((item): item is DeskItem => typeof item !== 'string'),
-    [stored],
-  );
+  const { items, changeItems, keepOnly } = useGiven();
   const [states, setStates] = useState<ReadonlyMap<string, DeskDoc>>(
     () => new Map(),
   );
@@ -224,16 +221,6 @@ export function useDocuments({
   docsRef.current = docs;
   const docOf = (key: string) => docsRef.current.find((doc) => doc.key === key);
 
-  /** Changes the files given, from the list as it is now: two changes
-   *  made before the Desk is drawn again each see the other's. */
-  const changeItems = (change: (now: DeskItem[]) => DeskItem[]) =>
-    setStored((now) => {
-      const files = now.filter(
-        (item): item is DeskItem => typeof item !== 'string',
-      );
-      const next = change(files);
-      return next === files ? now : next;
-    });
   /** Files a password is being tried on, or being opened again: a second
    *  press before the first is answered does nothing. */
   const busy = useRef(new Set<string>());
@@ -291,6 +278,8 @@ export function useDocuments({
       changeItems(() => []);
       setWarned(new Set());
     },
+
+    keepOnly,
 
     order(keys) {
       changeItems((now) => {

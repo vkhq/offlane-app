@@ -316,6 +316,40 @@ export function statusOf(
 /** How a session stands as a whole: a run's status, or partly done. */
 export type SessionState = SessionStatus | 'partial';
 
+/**
+ * Puts session `next` in the tab's page's address, or takes it out, in
+ * place of the tab's current entry. The tab's store learns it at once too,
+ * so the address and the page agree before the page's own effects run (see
+ * useSessionRoute).
+ */
+function usePoint() {
+  const tabId = useContext(TabContext);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  return useCallback(
+    (next: string | null) => {
+      writeTabValue(tabId, pathname, 'session', next);
+      pointing.set(`${tabId}${pathname}`, next);
+      navigate(next ? `${pathname}?${sessionParam}=${next}` : pathname, {
+        replace: true,
+        state: { replaceEntry: true },
+      });
+    },
+    [tabId, pathname, navigate],
+  );
+}
+
+/** Takes the session the tab's page holds, if any, out of its address, as
+ *  the page starts over (see FreshPage). The session stays in History. */
+export function useLeaveSession() {
+  const tabId = useContext(TabContext);
+  const { pathname } = useLocation();
+  const point = usePoint();
+  return useCallback(() => {
+    if (readTabValue(tabId, pathname, 'session')) point(null);
+  }, [tabId, pathname, point]);
+}
+
 export function useSession(
   toolId: string,
   label: () => SessionLabel,
@@ -325,28 +359,18 @@ export function useSession(
   const tabId = useContext(TabContext);
   const { pathname } = useLocation();
   const [id, setId] = useTabState<string | null>('session', null);
-  const navigate = useNavigate();
+  const pointAt = usePoint();
   const latest = useRef({ id, label });
   latest.current = { id, label };
   const timer = useRef<number>(undefined);
 
-  /**
-   * Puts session `next` in the page's address, or takes it out, in place of
-   * the tab's current entry. The tab's store learns it at once too, so the
-   * address and the page agree before the page's own effects run (see
-   * useSessionRoute).
-   */
+  /** Makes `next` the page's session, or none, in its address too. */
   const point = useCallback(
     (next: string | null) => {
-      writeTabValue(tabId, pathname, 'session', next);
-      pointing.set(`${tabId}${pathname}`, next);
       setId(next);
-      navigate(next ? `${pathname}?${sessionParam}=${next}` : pathname, {
-        replace: true,
-        state: { replaceEntry: true },
-      });
+      pointAt(next);
     },
-    [tabId, pathname, setId, navigate],
+    [setId, pointAt],
   );
 
   const save = useCallback(async () => {

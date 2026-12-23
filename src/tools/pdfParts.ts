@@ -15,6 +15,7 @@ export {
   keyOf,
   useDocuments,
 } from '../renderer/pdf/desk/useDocuments';
+export { useGiven } from '../renderer/pdf/desk/useGiven';
 // Its runs, the strip that says how they went, and its Board kept with the
 // tab and History.
 export {

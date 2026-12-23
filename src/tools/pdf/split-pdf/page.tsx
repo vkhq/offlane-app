@@ -77,7 +77,7 @@ const COULDNT_LOOK =
 const BLANK_AT_ONCE = 3;
 
 export default function SplitPdfPage({ tool }: ToolPageProps) {
-  const documents = useDocuments();
+  const documents = useDocuments({ single: true });
   const board = useDeskBoard({ documents });
   const pages = board.history?.now.pages ?? NO_PAGES;
   const [height, setHeight] = useThumbHeight();

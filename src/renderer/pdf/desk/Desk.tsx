@@ -54,7 +54,7 @@ import {
   X,
 } from '../../components/icons';
 import { formatBytes } from '../../downloads';
-import { OpenSeededContext, useTabState } from '../../tabState';
+import { OpenSeededContext, useTabState, useTabView } from '../../tabState';
 import { DropZone, type Item, nameOf } from '../../toolkit/DropZone';
 import { type DropInput, dropImages, dropPdfs } from '../../toolkit/inputs';
 import { OVERLAYS } from '../../toolkit/runKeys';
@@ -63,7 +63,7 @@ import type { Tool } from '../../toolkit/types';
 import { isTextField, usePageInput } from '../../toolkit/usePageInput';
 import { DeskContext, type DeskShared, type NextTool } from './context';
 import { LockedCard } from './LockedCard';
-import { type DeskItem, type Documents, keyOf } from './useDocuments';
+import type { DeskItem, Documents } from './useDocuments';
 
 /** What a Desk takes: PDFs, or for a tool that makes one of them, pictures. */
 export type DeskKind = 'pdf' | 'image';
@@ -196,7 +196,11 @@ export function Desk({
     note: string;
     files: Item[];
   } | null>(null);
-  const [notice, setNotice] = useState('');
+  // Said of files given in place of the ones here: the page starts over
+  // with them, and says it as it shows again.
+  const carried = useTabView<string>('notice');
+  const [notice, setNotice] = useState(() => carried.read() ?? '');
+  useEffect(() => carried.write(''), [carried]);
   /** Files given while what is here is kept: offered a tab of their own. */
   const [offer, setOffer] = useState<Item[] | null>(null);
   const openSeeded = useContext(OpenSeededContext);
@@ -221,9 +225,13 @@ export function Desk({
     }
     setOffer(null);
     const { refused, added } = documents.add(given);
+    const say = (words: string) => {
+      setNotice(words);
+      if (!several && docs.length > 0 && added > 0) carried.write(words);
+    };
     if (refused.length === 0) {
       setRefusal(null);
-      setNotice(leftOut);
+      say(leftOut);
       return;
     }
     const note = refusalNote(
@@ -234,7 +242,7 @@ export function Desk({
     );
     if (added > 0) {
       setRefusal(null);
-      setNotice(note);
+      say(note);
     } else setRefusal({ note, files: refused });
   };
 
@@ -283,7 +291,9 @@ export function Desk({
     // A one-file Desk keeps the first; the others are offered a tab of
     // their own.
     const extra = several ? [] : accepted.slice(1);
-    for (const item of [...refused, ...extra]) documents.close(keyOf(item));
+    if (refused.length > 0 || extra.length > 0) {
+      documents.keepOnly(several ? accepted : accepted.slice(0, 1));
+    }
     if (extra.length > 0) setOffer(extra);
     if (refused.length === 0) return;
     const note = refusalNote(
@@ -671,6 +681,7 @@ function Bar({
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3">
       <button
         type="button"
+        data-first-control
         onClick={onFileMenu}
         title={title}
         aria-label={`${title}: File Menu`}

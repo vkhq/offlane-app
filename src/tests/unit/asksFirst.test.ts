@@ -365,6 +365,8 @@ describe('Start Over', () => {
         observe() {}
         disconnect() {}
       },
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
     });
     Object.assign(globalThis.window, {
       app: { setCanvasShown() {} },
@@ -387,6 +389,9 @@ describe('Start Over', () => {
       await import('../../renderer/toolkit/standardTool');
     const { dropVideos } = await import('../../renderer/toolkit/inputs');
     const { seedTab } = await import('../../renderer/tabState');
+    const { FreshPage } = await import('../../renderer/freshPage');
+    // It takes the focus to the new page's first control, by this.
+    Object.assign(page, { querySelector: () => null });
     const Page = standardTool({
       input: dropVideos(),
       options: {},
@@ -401,9 +406,13 @@ describe('Start Over', () => {
       createElement(
         MemoryRouter,
         { initialEntries: ['/start-over'] },
-        createElement(Page, {
-          tool: { id: 'start-over', name: 'Start', description: '' } as never,
-        }),
+        createElement(
+          FreshPage,
+          null,
+          createElement(Page, {
+            tool: { id: 'start-over', name: 'Start', description: '' } as never,
+          }),
+        ),
       ),
     );
     await click(box, 'Start Over');

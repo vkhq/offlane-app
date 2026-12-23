@@ -8,6 +8,7 @@ import {
   useSessionRoute,
   useSessions,
 } from '../sessions';
+import { FreshPage } from '../freshPage';
 import { OpenSeededContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
@@ -237,7 +238,9 @@ function ToolRoute() {
   const Page = pageOf(tool);
   return (
     <Suspense fallback={null}>
-      <Page key={tool.id} tool={tool} />
+      <FreshPage key={tool.id}>
+        <Page tool={tool} />
+      </FreshPage>
     </Suspense>
   );
 }

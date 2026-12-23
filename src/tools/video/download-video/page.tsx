@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { parseValues } from 'offlane-core/shared/tools';
 import type {
@@ -15,6 +15,7 @@ import {
   LinkField,
   OptionsBar,
   RotateCw,
+  StartAfreshContext,
   StepsFollow,
   type ToolPageProps,
   ToolLayout,
@@ -147,15 +148,10 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     await lookUp(text);
   };
 
+  const startAfresh = useContext(StartAfreshContext);
   const startOver = () => {
     session.reset();
-    setThumbnail(null);
-    setLink('');
-    setFound(null);
-    setUnticked([]);
-    setNotice('');
-    setSignIn(null);
-    setOwn([]);
+    startAfresh?.();
   };
 
   // Once found, the canvas glides so the options show whole beneath the
@@ -299,11 +295,13 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
           readOnly={finished}
           compact
           onChange={(value) => {
-            // A different link is a new session, from its own lookup on.
+            // A different link is a new session, from its own lookup on,
+            // with none of the choices made for the last one.
             session.reset();
             setThumbnail(null);
             setLink(value);
             setFound(null);
+            setSaved({});
             setUnticked([]);
             setNotice('');
             setSignIn(null);

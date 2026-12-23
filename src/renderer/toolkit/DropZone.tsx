@@ -239,6 +239,7 @@ export function DropZone({
           </p>
           <button
             type="button"
+            data-first-control
             onClick={browse}
             className={`${smallButton} mt-2`}
           >

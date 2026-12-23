@@ -17,7 +17,7 @@ import {
   addItems,
   itemPreview,
   keyOf,
-  useTabState,
+  useGiven,
 } from '../../pdfParts';
 import type { DeskDoc } from 'offlane-core/shared/pdf/desk';
 import type { PdfId, PdfInfo } from 'offlane-core/shared/pdf/types';
@@ -99,12 +99,7 @@ async function lookOf(item: DeskItem): Promise<Look> {
 }
 
 export function usePictures(): Pictures {
-  const [stored, setStored] = useTabState<Item[]>('items', []);
-  // Only files: a link isn't a picture here.
-  const items = useMemo(
-    () => stored.filter((item): item is DeskItem => typeof item !== 'string'),
-    [stored],
-  );
+  const { items, changeItems, keepOnly } = useGiven();
   const [looks, setLooks] = useState<ReadonlyMap<string, Look>>(
     () => new Map(),
   );
@@ -153,16 +148,6 @@ export function usePictures(): Pictures {
     [docs],
   );
 
-  /** Changes the pictures given, from the list as it is now. */
-  const changeItems = (change: (now: DeskItem[]) => DeskItem[]) =>
-    setStored((now) => {
-      const files = now.filter(
-        (item): item is DeskItem => typeof item !== 'string',
-      );
-      const next = change(files);
-      return next === files ? now : next;
-    });
-
   return {
     docs,
     items,
@@ -199,6 +184,8 @@ export function usePictures(): Pictures {
     closeAll() {
       changeItems(() => []);
     },
+
+    keepOnly,
 
     // A picture is never locked, failed, or watched on disk: it is read
     // whole when the PDF is made.

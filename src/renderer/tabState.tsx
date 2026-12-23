@@ -81,12 +81,21 @@ export function writeTabValue(
 export const readTabValue = (tabId: string, pathname: string, key: string) =>
   stores.get(tabId)?.get(`${pathname}:${key}`);
 
-/** Empties the tab's page at `pathname`, so it next shows afresh. */
-export function clearTabPage(tabId: string, pathname: string) {
+/** Empties the tab's page at `pathname`, so it next shows afresh; but for
+ *  the values under the keys in `keep`. */
+export function clearTabPage(
+  tabId: string,
+  pathname: string,
+  keep: readonly string[] = [],
+) {
   const store = stores.get(tabId);
   if (!store) return;
+  const prefix = `${pathname}:`;
   for (const slot of store.keys()) {
-    if (slot.startsWith(`${pathname}:`)) store.delete(slot);
+    if (!slot.startsWith(prefix) || keep.includes(slot.slice(prefix.length))) {
+      continue;
+    }
+    store.delete(slot);
   }
 }
 

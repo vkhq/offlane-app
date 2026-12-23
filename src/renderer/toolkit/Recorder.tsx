@@ -600,6 +600,7 @@ export function Recorder({
               or Stop would otherwise throw the focus out of the page. */}
           <button
             type="button"
+            data-first-control
             aria-disabled={busy}
             onClick={() => {
               if (busy) return;

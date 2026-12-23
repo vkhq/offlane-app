@@ -62,6 +62,7 @@ export function UrlInput({
       <Link2 size={16} className="shrink-0 -rotate-45" />
       <input
         ref={input}
+        data-first-control
         id={id}
         type="text"
         inputMode="url"
