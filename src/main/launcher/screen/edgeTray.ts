@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Top-Edge Tray on screen: one window, at the top centre of the display
-// the pointer is on, opened by a drag that reaches the hot zone there (or by
-// the pointer resting on it while the tray holds files) and closed once the
-// pointer has gone. What it holds is the core's: this draws it, and asks the
-// core for whatever is done with a held file, by its id. It learns where a
-// file is only as the file is dragged out or shared, which its own window
-// does; its page never does.
+// the pointer is on, opened by a drag that reaches the hot zone there or
+// rests just below it (or by the pointer resting on it while the tray holds
+// files) and closed once the pointer has gone. What it holds is the core's:
+// this draws it, and asks the core for whatever is done with a held file, by
+// its id. It learns where a file is only as the file is dragged out or
+// shared, which its own window does; its page never does.
 // No Electron import: the window, the displays, the drag and the core are
 // passed in, so unit tests drive this with fakes (see edgeTrayWindow.ts for
 // the real window).
@@ -28,6 +28,7 @@ import {
   edgeTrayRows,
   recipeOfChoice,
   trayBounds,
+  trayDragZone,
   type TrayRecipe,
   trayZone,
 } from '../../../shared/launcher/edgeTray';
@@ -224,6 +225,11 @@ export class EdgeTray {
         return;
       case 'clear':
         this.clear();
+        return;
+      case 'notFiles':
+        // Out of the way of what is dragged, until it is let go.
+        this.watch.turnAway();
+        this.hide();
         return;
     }
   }
@@ -432,7 +438,6 @@ export class EdgeTray {
     const drag = this.deps.dragState();
     const pointer = this.deps.pointer();
     const display = this.deps.display(pointer);
-    const zone = trayZone(display);
     const buttons = drag?.buttons ?? 0;
     // The drag out of it is over once the button is let go.
     if (this.draggingOut && !(buttons & 1)) {
@@ -446,7 +451,8 @@ export class EdgeTray {
       buttons,
       dragCount: drag?.dragCount ?? 0,
       pointer,
-      zone,
+      zone: trayZone(display),
+      dragZone: trayDragZone(display),
       tray: this.shown?.bounds ?? null,
       count: this.state.items.length,
       held: this.menusOpen > 0 || this.draggingOut,
@@ -458,6 +464,9 @@ export class EdgeTray {
       this.deps.refresh();
     }
     if (step === 'close') this.hide();
+    // Its page takes a moment to load the first time: made as a drag begins
+    // anywhere, it is ready to take a drop by the time that comes to it.
+    if (this.watch.dragging) this.window ??= this.deps.make();
     this.schedule(
       this.watch.nextTick({ ...look, tray: this.shown?.bounds ?? null }),
     );

@@ -61,7 +61,10 @@ export function makeEdgeTrayWindow(dress: Dress): EdgeTrayWindow {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    hiddenInMissionControl: true,
+    // Not hidden in Mission Control, which macOS opens for a file dragged
+    // against the top of the screen, as far as Electron can ask for that:
+    // macOS may still hide a window kept above the others, as this is.
+    hiddenInMissionControl: false,
     hasShadow: true,
     roundedCorners: true,
     vibrancy: 'hud',

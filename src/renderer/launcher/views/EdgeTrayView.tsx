@@ -4,7 +4,8 @@
 // that says how many, or for a moment what was just added, and clears it
 // once clicked twice.
 // Files let go of on it are handed to main by the preload; a row drags out
-// as its file, opens on a double click, and has its menu on a right click.
+// as its file, opens on a double click, and has its menu on a right click. A
+// drag that carries no files closes it.
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 
 import {
@@ -153,6 +154,9 @@ export function EdgeTrayView() {
   if (!tray) return null;
   return (
     <div
+      onDragEnter={(event) => {
+        if (!hasFiles(event)) window.launcher.edgeTrayAct({ do: 'notFiles' });
+      }}
       onDragOver={(event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();

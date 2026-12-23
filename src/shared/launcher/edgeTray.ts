@@ -230,7 +230,9 @@ export type EdgeTrayAct =
   /** Takes rows out of the tray. */
   | { do: 'remove'; ids: string[] }
   /** Takes everything out, once asked twice. */
-  | { do: 'clear' };
+  | { do: 'clear' }
+  /** What is dragged over it carries no files, so it is only in the way. */
+  | { do: 'notFiles' };
 
 /**
  * What the tray's page asked, which is untrusted, as main takes it: only
@@ -257,6 +259,8 @@ export function edgeTrayActOf(
         : null;
     case 'clear':
       return held.size > 0 ? { do: 'clear' } : null;
+    case 'notFiles':
+      return { do: 'notFiles' };
     default:
       return null;
   }
@@ -435,6 +439,18 @@ export function trayZone(display: TrayDisplay): TrayRect {
   };
 }
 
+/** How far below the menu bar a drag opens the tray. macOS opens Mission
+ *  Control for whatever is dragged against the top edge of the screen,
+ *  which covers the tray, so a drag has to find it open before that. */
+export const DRAG_REACH = 56;
+
+/** The hot zone for a drag: the hot zone, reaching down below the menu
+ *  bar. */
+export function trayDragZone(display: TrayDisplay): TrayRect {
+  const zone = trayZone(display);
+  return { ...zone, height: zone.height + DRAG_REACH };
+}
+
 /** Whether a point is in a place: its top and left edges in, the others
  *  out, as with the pixels it covers. */
 export const isIn = (point: { x: number; y: number }, rect: TrayRect) =>
@@ -451,12 +467,16 @@ export const TRAY_ROW = 38;
 export const TRAY_PAD = 8;
 export const TRAY_FOOT = 36;
 export const TRAY_ROWS = 6;
+/** The space between the menu bar and the tray: a drop at the very top of
+ *  the tray is still well clear of the screen's edge. */
+export const TRAY_GAP = 12;
 
 /**
- * Where the tray's window goes on a display, holding `count` files: just
- * under the hot zone, in the middle, so a drag goes straight down into it.
- * Empty, it has one row's room, for what to do; holding files, a row each
- * up to TRAY_ROWS, and its foot.
+ * Where the tray's window goes on a display, holding `count` files: a
+ * little under the menu bar, in the middle, so a drag that comes up to rest
+ * in its zone has the tray under it, or just below it once in the space
+ * between. Empty, it has one row's room, for what to do; holding files, a
+ * row each up to TRAY_ROWS, and its foot.
  */
 export function trayBounds(display: TrayDisplay, count: number): TrayRect {
   const zone = trayZone(display);
@@ -465,11 +485,19 @@ export function trayBounds(display: TrayDisplay, count: number): TrayRect {
   const width = Math.min(TRAY_WIDTH, bounds.width);
   return {
     x: Math.round(bounds.x + (bounds.width - width) / 2),
-    y: zone.y + zone.height,
+    y: zone.y + zone.height + TRAY_GAP,
     width,
     height: 2 * TRAY_PAD + rows * TRAY_ROW + (count > 0 ? TRAY_FOOT : 0),
   };
 }
+
+/** The tray with the space above it, which the pointer crosses between the
+ *  menu bar and the tray. */
+const withGap = (tray: TrayRect): TrayRect => ({
+  ...tray,
+  y: tray.y - TRAY_GAP,
+  height: tray.height + TRAY_GAP,
+});
 
 /** How often the drag is looked at while the tray is on: often while a
  *  button is down or the tray shows, seldom otherwise. */
@@ -478,6 +506,11 @@ export const TRAY_IDLE_TICK_MS = 200;
 /** How long the pointer rests on the hot zone, with no drag, before a tray
  *  that holds files opens. */
 export const TRAY_HOVER_MS = 400;
+/** How long a drag rests below the menu bar before the tray opens for it,
+ *  and how far it may move meanwhile, in points: one on its way past moves
+ *  further. */
+export const TRAY_REST_MS = 150;
+export const TRAY_REST_REACH = 24;
 /** How long the pointer is away from the tray and its zone before it
  *  closes. */
 export const TRAY_LEAVE_MS = 700;
@@ -489,6 +522,9 @@ export interface TrayLook extends DragLook {
   pointer: { x: number; y: number };
   /** The hot zone of the display the pointer is on. */
   zone: TrayRect;
+  /** The hot zone for a drag there, which takes that one in and reaches
+   *  lower. */
+  dragZone: TrayRect;
   /** Where the tray is, while it shows. */
   tray: TrayRect | null;
   /** How many files it holds. */
@@ -504,9 +540,10 @@ const LEFT = 1;
  * When the tray opens and closes, a look at a time. A drag is a press of
  * the left button during which macOS began a drag: dragging a window or
  * selecting text begins none. A drag that reaches the hot zone opens the
- * tray; so does the pointer resting there, with no button down, while it
- * holds files. It closes once the pointer has been away from it and its
- * zone for a moment, unless something holds it open.
+ * tray, and so does one that rests a moment just below it; so does the
+ * pointer resting in the zone, with no button down, while it holds files.
+ * It closes once the pointer has been away from it and its zone for a
+ * moment, unless something holds it open.
  */
 export class EdgeTrayWatch {
   /** How many drags macOS had begun when the left button was last up. */
@@ -514,6 +551,10 @@ export class EdgeTrayWatch {
   /** How many it had begun as this press began. */
   private countAtPress: number | null = null;
   private zoneSince: number | null = null;
+  /** Where and when a drag came to rest below the menu bar. */
+  private rest: { x: number; y: number; ms: number } | null = null;
+  /** The drag under way carries nothing the tray takes. */
+  private turnedAway = false;
   private awaySince: number | null = null;
 
   /** Whether a drag is under way now: as of the last look. */
@@ -530,11 +571,16 @@ export class EdgeTrayWatch {
       this.countUp = now.dragCount;
       this.countAtPress = null;
       this.dragging = false;
+      this.turnedAway = false;
     }
     const inZone = isIn(now.pointer, now.zone);
     if (!now.tray) {
       this.awaySince = null;
-      if (this.dragging && inZone) return this.opened();
+      if (this.dragging && !this.turnedAway) {
+        if (inZone || this.rested(now)) return this.opened();
+      } else {
+        this.rest = null;
+      }
       if (!down && inZone && now.count > 0) {
         this.zoneSince ??= now.ms;
         if (now.ms - this.zoneSince >= TRAY_HOVER_MS) return this.opened();
@@ -543,7 +589,7 @@ export class EdgeTrayWatch {
       }
       return null;
     }
-    if (now.held || inZone || isIn(now.pointer, now.tray)) {
+    if (now.held || inZone || isIn(now.pointer, withGap(now.tray))) {
       this.awaySince = null;
       return null;
     }
@@ -551,6 +597,28 @@ export class EdgeTrayWatch {
     if (now.ms - this.awaySince < TRAY_LEAVE_MS) return null;
     this.awaySince = null;
     return 'close';
+  }
+
+  /** The drag under way carries nothing the tray takes: it opens for none
+   *  of it, until the button is let go. */
+  turnAway(): void {
+    this.turnedAway = true;
+  }
+
+  /** Whether a drag has rested long enough in its zone. */
+  private rested({ pointer, ms, dragZone }: TrayLook): boolean {
+    if (!isIn(pointer, dragZone)) {
+      this.rest = null;
+      return false;
+    }
+    if (
+      !this.rest ||
+      Math.hypot(pointer.x - this.rest.x, pointer.y - this.rest.y) >
+        TRAY_REST_REACH
+    ) {
+      this.rest = { x: pointer.x, y: pointer.y, ms };
+    }
+    return ms - this.rest.ms >= TRAY_REST_MS;
   }
 
   /** How long until the next look: soon while anything may happen. */
@@ -563,6 +631,7 @@ export class EdgeTrayWatch {
 
   private opened(): 'open' {
     this.zoneSince = null;
+    this.rest = null;
     this.awaySince = null;
     return 'open';
   }

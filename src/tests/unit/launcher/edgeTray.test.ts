@@ -27,6 +27,7 @@ import {
   type EdgeTrayWindow,
 } from '../../../main/launcher/screen/edgeTray';
 import {
+  DRAG_REACH,
   EDGE_TRAY_EMPTY,
   EDGE_TRAY_METHODS,
   EDGE_TRAY_TOPIC,
@@ -37,17 +38,21 @@ import {
   MENU_BAR,
   NOTCH_WIDTH,
   TRAY_FOOT,
+  TRAY_GAP,
   TRAY_HELD_NOTE,
   TRAY_HOVER_MS,
   TRAY_IDLE_TICK_MS,
   TRAY_LEAVE_MS,
   TRAY_NOTE_MS,
   TRAY_PAD,
+  TRAY_REST_MS,
+  TRAY_REST_REACH,
   TRAY_ROW,
   TRAY_ROWS,
   TRAY_TICK_MS,
   TRAY_WIDTH,
   type TrayDisplay,
+  type TrayRect,
   type TrayLook,
   ZONE_MARGIN,
   addedRow,
@@ -63,6 +68,7 @@ import {
   recipeOfChoice,
   TRAY_RECIPES,
   trayBounds,
+  trayDragZone,
   trayNoteOf,
   trayRecipesFor,
   trayRecipesOf,
@@ -366,6 +372,12 @@ describe('what the tray’s page may send', () => {
     ]) {
       assert.equal(edgeTrayActOf(value, state), null, JSON.stringify(value));
     }
+    // Something dragged over it that it can't take, holding files or not.
+    for (const one of [state, holding()]) {
+      assert.deepEqual(edgeTrayActOf({ do: 'notFiles', id: 'a' }, one), {
+        do: 'notFiles',
+      });
+    }
     // Nothing to clear.
     assert.equal(edgeTrayActOf({ do: 'clear' }, holding()), null);
   });
@@ -546,16 +558,58 @@ describe('the hot zone', () => {
   });
 });
 
+describe('the hot zone for a drag', () => {
+  const displays = { NOTCHED, PLAIN, HIDDEN_BAR };
+
+  test('it is the hot zone, reaching below the menu bar', () => {
+    const width = NOTCH_WIDTH + 2 * ZONE_MARGIN;
+    assert.ok(DRAG_REACH >= 40 && DRAG_REACH <= 60);
+    assert.deepEqual(trayDragZone(NOTCHED), {
+      x: (1512 - width) / 2,
+      y: 0,
+      width,
+      height: 38 + DRAG_REACH,
+    });
+    // Without a notch, on a second display higher up.
+    assert.deepEqual(trayDragZone(PLAIN), {
+      x: 1512 + (1920 - width) / 2,
+      y: -200,
+      width,
+      height: 25 + DRAG_REACH,
+    });
+    assert.equal(trayDragZone(HIDDEN_BAR).height, MENU_BAR + DRAG_REACH);
+  });
+
+  test('below the space over the tray, all of it has the tray under it, even empty', () => {
+    for (const [name, display] of Object.entries(displays)) {
+      const zone = trayDragZone(display);
+      const tray = trayBounds(display, 0);
+      for (const x of [zone.x, zone.x + zone.width - 1]) {
+        for (let y = tray.y; y < zone.y + zone.height; y += 1) {
+          assert.ok(isIn({ x, y }, tray), `${name} ${x},${y}`);
+        }
+      }
+    }
+  });
+
+  test('the tray’s top is clear of where macOS opened Mission Control', () => {
+    // A file resting 27 points down, on a display with a low menu bar, did.
+    for (const [name, display] of Object.entries(displays)) {
+      assert.ok(trayBounds(display, 0).y - display.bounds.y > 27, name);
+    }
+  });
+});
+
 describe('where the tray goes', () => {
-  test('just under the zone, in the middle, a row each', () => {
+  test('a little under the menu bar, in the middle, a row each', () => {
     const bounds = trayBounds(NOTCHED, 3);
     assert.deepEqual(bounds, {
       x: (1512 - TRAY_WIDTH) / 2,
-      y: 38,
+      y: 38 + TRAY_GAP,
       width: TRAY_WIDTH,
       height: 2 * TRAY_PAD + 3 * TRAY_ROW + TRAY_FOOT,
     });
-    assert.equal(trayBounds(PLAIN, 1).y, -175);
+    assert.equal(trayBounds(PLAIN, 1).y, -175 + TRAY_GAP);
   });
 
   test('empty, it has one row’s room and no foot; full, it scrolls', () => {
@@ -579,6 +633,7 @@ describe('when the tray opens and closes', () => {
     dragCount: 0,
     pointer: below,
     zone,
+    dragZone: trayDragZone(NOTCHED),
     tray: null,
     count: 0,
     held: false,
@@ -602,6 +657,107 @@ describe('when the tray opens and closes', () => {
     watch.look(look({ ms: 0, dragCount: 4 }));
     assert.equal(
       watch.look(look({ ms: 50, buttons: 1, dragCount: 5, pointer: inZone })),
+      'open',
+    );
+  });
+
+  /** A watch with a drag under way, far below. */
+  const dragged = () => {
+    const watch = new EdgeTrayWatch();
+    watch.look(look({ ms: 0 }));
+    watch.look(look({ ms: 50, buttons: 1, dragCount: 1 }));
+    return watch;
+  };
+  const drag = { buttons: 1, dragCount: 1 };
+  /** Below the menu bar, in the drag's zone alone. */
+  const low = { x: 700, y: zone.height + 40 };
+
+  test('a drag that rests below the menu bar opens it, before the screen’s edge', () => {
+    const watch = dragged();
+    for (let ms = 100; ms < 100 + TRAY_REST_MS; ms += 50) {
+      // Never quite still, as a hand isn't.
+      const pointer = { x: low.x + (ms % 100) / 10, y: low.y };
+      assert.equal(watch.look(look({ ...drag, ms, pointer })), null);
+    }
+    assert.equal(
+      watch.look(look({ ...drag, ms: 100 + TRAY_REST_MS, pointer: low })),
+      'open',
+    );
+  });
+
+  test('a drag that only passes there opens nothing', () => {
+    const watch = dragged();
+    let ms = 100;
+    // Across all of it and back, a little further each look than a rest is.
+    for (const way of [1, -1]) {
+      const from = way === 1 ? zone.x : zone.x + zone.width - 1;
+      for (let gone = 0; gone < zone.width; gone += TRAY_REST_REACH + 1) {
+        const pointer = { x: from + way * gone, y: low.y };
+        assert.equal(watch.look(look({ ...drag, ms, pointer })), null);
+        ms += 50;
+      }
+      // Out of it, and in again: the rest starts again.
+      assert.equal(watch.look(look({ ...drag, ms })), null);
+      ms += 50;
+    }
+  });
+
+  test('nothing but a drag opens it there', () => {
+    // The pointer alone, and a window moved by its title.
+    for (const buttons of [0, 1]) {
+      const watch = new EdgeTrayWatch();
+      watch.look(look({ ms: 0 }));
+      for (let ms = 50; ms < 2000; ms += 50) {
+        assert.equal(
+          watch.look(look({ ms, buttons, pointer: low, count: 3 })),
+          null,
+        );
+      }
+    }
+  });
+
+  test('a drag turned away opens it no more, and the next one does', () => {
+    const watch = dragged();
+    watch.turnAway();
+    for (let ms = 100; ms < 1000; ms += 50) {
+      const pointer = ms % 100 ? low : inZone;
+      assert.equal(watch.look(look({ ...drag, ms, pointer })), null);
+    }
+    watch.look(look({ ms: 1000, dragCount: 1 }));
+    assert.equal(
+      watch.look(look({ ms: 1050, buttons: 1, dragCount: 2, pointer: inZone })),
+      'open',
+    );
+  });
+
+  test('between the menu bar and the tray, it stays', () => {
+    const watch = new EdgeTrayWatch();
+    const between = { x: 700, y: tray.y - 1 };
+    assert.equal(isIn(between, zone) || isIn(between, tray), false);
+    for (let ms = 0; ms < TRAY_LEAVE_MS * 3; ms += 100) {
+      assert.equal(watch.look(look({ ms, tray, pointer: between })), null);
+    }
+  });
+
+  test('at the top of another display, it closes, and a drag opens it there', () => {
+    const there = {
+      zone: trayZone(PLAIN),
+      dragZone: trayDragZone(PLAIN),
+      pointer: { x: 1512 + 960, y: -200 + 25 + 40 },
+    };
+    for (const pressed of [{}, drag]) {
+      const watch = dragged();
+      let ms = 100;
+      let step = null;
+      for (; step === null && ms < 5000; ms += 50) {
+        step = watch.look(look({ ...pressed, ...there, ms, tray }));
+      }
+      assert.equal(step, 'close');
+    }
+    const watch = dragged();
+    watch.look(look({ ...drag, ...there, ms: 100 }));
+    assert.equal(
+      watch.look(look({ ...drag, ...there, ms: 100 + TRAY_REST_MS })),
       'open',
     );
   });
@@ -851,6 +1007,40 @@ describe('the tray on screen', () => {
     assert.equal(window.shown, true);
     assert.deepEqual(window.bounds, trayBounds(NOTCHED, 0));
     assert.deepEqual(window.last(), { rows: [] });
+    assert.equal(t.tray.isShown(), true);
+  });
+
+  test('a drag resting below the menu bar opens it under the pointer', () => {
+    t.tray.setState(holding());
+    t.pass(250);
+    t.drag.buttons = 1;
+    t.pass(250);
+    assert.equal(t.windows.length, 0);
+    t.drag.dragCount += 1;
+    t.pass(100);
+    // Its window is made as the drag begins, and shows only once wanted.
+    assert.equal(t.windows.length, 1);
+    assert.equal(t.window().shown, false);
+    const pointer = { x: 700, y: 80 };
+    t.pointAt(pointer);
+    t.pass(TRAY_REST_MS + 100);
+    assert.equal(t.window().shown, true);
+    assert.ok(isIn(pointer, t.window().bounds as TrayRect));
+    assert.equal(t.windows.length, 1);
+  });
+
+  test('a drag of something else closes it, until that is let go', () => {
+    t.tray.setState(holding());
+    dragToZone();
+    assert.equal(t.tray.actFrom(3, { do: 'notFiles' }), false);
+    assert.equal(t.tray.actFrom(9, { do: 'notFiles' }), true);
+    assert.equal(t.tray.isShown(), false);
+    t.pass(1000);
+    assert.equal(t.tray.isShown(), false);
+    t.pointAt(t.away);
+    t.drag.buttons = 0;
+    t.pass(250);
+    dragToZone();
     assert.equal(t.tray.isShown(), true);
   });
 
