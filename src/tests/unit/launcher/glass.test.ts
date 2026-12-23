@@ -325,6 +325,18 @@ describe('the app’s windows and the glass', () => {
     }
   });
 
+  test('Settings doesn’t say the glass waits for Offlane to open again', () => {
+    const settings = readFileSync(
+      path.join(mainDir, '../renderer/settings/schemes/ColourSchemes.tsx'),
+      'utf8',
+    );
+    assert.match(
+      settings,
+      /note="Which of a scheme’s two sets the launcher uses\."/,
+    );
+    assert.doesNotMatch(settings, /next time Offlane opens/);
+  });
+
   test('no launcher window is made in a glass it then keeps', () => {
     const files = readdirSync(mainDir, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts'))

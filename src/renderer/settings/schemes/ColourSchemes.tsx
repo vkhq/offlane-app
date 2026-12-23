@@ -103,7 +103,7 @@ export function ColourSchemes() {
     >
       <Row
         label="Appearance"
-        note="Which of a scheme’s two sets the launcher uses. The panel’s glass follows the next time Offlane opens."
+        note="Which of a scheme’s two sets the launcher uses."
       >
         <Segments
           label="Appearance"
