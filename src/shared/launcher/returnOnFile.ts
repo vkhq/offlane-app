@@ -58,16 +58,35 @@ export const returnAddsChosen = (
  * pressed, where it is a file (see enterAdds). The footer there says ↵
  * adds, so a press that opened the file instead would do another thing
  * than the key. Null where the press does what it always did: outside Add
- * Files, or on a row that is no file to add, such as a folder's.
+ * Files, or on a folder's own row, which is no file to add. A press there
+ * opens the folder, as its button's name says and as ⌘1…⌘9 on that row
+ * does, also while files are chosen: the press is on that row, and adding
+ * other rows for it would do what nothing on the row says.
  */
 export function pressAdds(
   item: LauncherItem,
   chosen: readonly LauncherItem[],
   adding: boolean,
 ): LauncherItem[] | null {
+  if (item.folder) return null;
   if (returnAddsChosen(chosen, adding)) return [...chosen];
   return enterAdds(item, adding) ? [item] : null;
 }
+
+/**
+ * Whether the footer speaks of the rows chosen, by their count, rather than
+ * of the selected row. In Add Files (`adding`) whenever any is chosen, one
+ * too: ↵ there adds the rows chosen whichever row is selected (see
+ * returnAddsChosen), so with one file chosen and a folder selected, "Open
+ * ↵" would name what ↵ will not do. Elsewhere only from two, as one row
+ * chosen there leaves ↵ to the selected row.
+ */
+export const footerSaysChosen = (count: number, adding: boolean): boolean =>
+  adding ? count > 0 : count > 1;
+
+/** How many files are chosen, as the footer says it: "1 file", "3 files". */
+export const chosenCount = (count: number): string =>
+  count === 1 ? '1 file' : `${count} files`;
 
 /** The key the footer offers for several rows chosen, and what it does
  *  with them: ↵ adds them in Add Files, ⇥ holds them elsewhere. Said where

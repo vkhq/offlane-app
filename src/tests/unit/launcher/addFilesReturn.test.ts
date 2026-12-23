@@ -15,8 +15,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { LauncherItem } from 'offlane-core/shared/launcher/types';
 import {
   ADD_FILE,
+  chosenCount,
   chosenFirst,
   enterAdds,
+  footerSaysChosen,
   enterHolds,
   pressAdds,
   returnAddsChosen,
@@ -188,8 +190,8 @@ describe('a press on a row in Add Files: a click, or VoiceOver’s', () => {
     // One chosen by ⌘-click, which need not be the row pressed.
     assert.deepEqual(pressAdds(file(), [other], true), [other]);
     assert.deepEqual(pressAdds(file(), [other, third], true), [other, third]);
-    // Whatever row is pressed, as ↵ adds them whatever row is selected.
-    assert.deepEqual(pressAdds(file({ folder: true }), [other], true), [other]);
+    // Whichever file's row is pressed, as ↵ adds them whichever is selected.
+    assert.deepEqual(pressAdds(third, [other], true), [other]);
     for (const chosen of [[], [other], [other, third]]) {
       assert.equal(
         pressAdds(file(), chosen, true)?.every((row) => chosen.includes(row)),
@@ -263,5 +265,132 @@ describe('⌘C with several rows chosen', () => {
     );
     assert.match(app, /setToast\(chosenFirst\(chosen, addingFiles\)\);/);
     assert.doesNotMatch(app, /files first`/);
+  });
+});
+
+describe('a press on a folder’s own row in Add Files', () => {
+  const folder = file({ id: 'file:9', title: 'Tarns', folder: true });
+  const picture = file({ id: 'file:2', title: 'fell.png' });
+  const second = file({ id: 'file:3', title: 'beck.png' });
+
+  test('opens the folder while a file is chosen: it used to add that file', () => {
+    // Null: the press is run as the row's own, which opens the folder.
+    assert.equal(pressAdds(folder, [picture], true), null);
+    assert.equal(pressAdds(folder, [picture, second], true), null);
+    assert.equal(pressAdds(folder, [], true), null);
+  });
+
+  test('a press on a file’s row does what it did', () => {
+    assert.deepEqual(pressAdds(picture, [], true), [picture]);
+    assert.deepEqual(pressAdds(second, [picture], true), [picture]);
+    assert.deepEqual(pressAdds(picture, [picture, second], true), [
+      picture,
+      second,
+    ]);
+  });
+
+  test('its button is called Open, never Add, so the name and the press agree', () => {
+    const markup = renderToStaticMarkup(
+      createElement(ResultList, {
+        sections: [{ heading: 'Files', items: [folder, picture] }],
+        selected: 0,
+        onSelect: () => {},
+        onRun: () => {},
+        adds: (item: LauncherItem) => enterAdds(item, true),
+        ticks: { ids: [picture.id], anchor: picture.id, base: [] },
+      }),
+    );
+    const names = [...markup.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map(
+      ([, name]) => name,
+    );
+    assert.deepEqual(names, ['Open', 'Add']);
+  });
+});
+
+describe('the footer in Add Files, with files chosen', () => {
+  const folder = file({ id: 'file:9', title: 'Tarns', folder: true });
+  const footer = (props: Partial<Parameters<typeof Footer>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(Footer, { item: file(), toast: null, ...props }),
+    );
+  /** The footer's words in order, keys too, as they are drawn and read. */
+  const words = (markup: string) =>
+    markup
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  test('the rule: any chosen in Add Files, only several elsewhere', () => {
+    assert.equal(footerSaysChosen(0, true), false);
+    assert.equal(footerSaysChosen(1, true), true);
+    assert.equal(footerSaysChosen(2, true), true);
+    assert.equal(footerSaysChosen(0, false), false);
+    assert.equal(footerSaysChosen(1, false), false);
+    assert.equal(footerSaysChosen(2, false), true);
+    assert.equal(chosenCount(1), '1 file');
+    assert.equal(chosenCount(2), '2 files');
+  });
+
+  test('one chosen with a folder selected: ↵ adds the file, and it says so', () => {
+    // As the launcher draws it: the folder's own ↵ would be Open.
+    const markup = footer({ item: folder, ticked: 1, adding: true });
+    assert.equal(words(markup), '1 file · Add ↵');
+    assert.doesNotMatch(markup, /Open|Reveal in Finder|Actions/);
+  });
+
+  test('one chosen with a file selected says the same', () => {
+    const markup = footer({
+      item: file(),
+      ticked: 1,
+      adding: true,
+      enterTitle: ADD_FILE,
+    });
+    assert.equal(words(markup), '1 file · Add ↵');
+  });
+
+  test('two chosen, as before', () => {
+    for (const item of [folder, file()]) {
+      assert.equal(
+        words(footer({ item, ticked: 2, adding: true })),
+        '2 files · Add ↵',
+      );
+    }
+  });
+
+  test('none chosen: the selected row’s own ↵', () => {
+    const onFolder = footer({ item: folder, ticked: 0, adding: true });
+    assert.match(onFolder, />Open<\/span><kbd[^>]*>↵<\/kbd>/);
+    assert.doesNotMatch(onFolder, /\bfiles?\b/);
+    const onFile = footer({ ticked: 0, adding: true, enterTitle: ADD_FILE });
+    assert.match(onFile, />Add<\/span><kbd[^>]*>↵<\/kbd>/);
+    assert.doesNotMatch(onFile, /1 file/);
+  });
+
+  test('outside Add Files, one chosen reads exactly as none does', () => {
+    for (const item of [folder, file()]) {
+      assert.equal(footer({ item, ticked: 1 }), footer({ item, ticked: 0 }));
+    }
+    assert.match(footer({ ticked: 1 }), />Hold<\/span><kbd[^>]*>⇥<\/kbd>/);
+    assert.equal(words(footer({ ticked: 2 })), '2 files · Hold ⇥');
+  });
+
+  test('what is read is what is drawn: plain words, none hidden or renamed', () => {
+    const markup = footer({ item: folder, ticked: 1, adding: true });
+    assert.doesNotMatch(markup, /aria-label|aria-hidden|sr-only/);
+  });
+
+  test('the launcher counts the rows chosen for it, and ↵ adds them', () => {
+    const app = readFileSync(
+      path.join(
+        import.meta.dirname,
+        '../../../renderer/launcher/LauncherApp.tsx',
+      ),
+      'utf8',
+    );
+    assert.match(app, /ticked=\{tickedInOrder\(ticks, rows\)\.length\}/);
+    assert.match(
+      app,
+      /if \(!meta && returnAddsChosen\(ticked, addingFiles\)\) \{\s+holdRows\(ticked\);/,
+    );
   });
 });

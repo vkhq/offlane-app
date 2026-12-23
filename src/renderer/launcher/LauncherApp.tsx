@@ -3092,7 +3092,8 @@ export function LauncherApp() {
               onToggle={(item) => setTicks((now) => toggleTick(now, item))}
               // A press on a row, by a click or by VoiceOver: in Add Files
               // it adds, as ↵ does there, the rows chosen or else the file
-              // pressed. Open is in the ⌘K panel.
+              // pressed. Open is in the ⌘K panel. A folder is opened by a
+              // press on its own row, as its button says.
               onRun={(item) => {
                 const added = pressAdds(
                   item,

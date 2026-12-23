@@ -3,7 +3,11 @@ import { Fragment, useId } from 'react';
 import { secondaryOf } from 'offlane-core/shared/launcher/commands';
 import { holdsFile } from '../../shared/launcher/escape';
 import { savesLinePlace } from '../../shared/launcher/heldSavesTo';
-import { ADD_FILE } from '../../shared/launcher/returnOnFile';
+import {
+  ADD_FILE,
+  chosenCount,
+  footerSaysChosen,
+} from '../../shared/launcher/returnOnFile';
 import { rowActionTitle } from '../../shared/launcher/rowAction';
 import { isUndoneRow } from '../../shared/launcher/undoneRun';
 import { heldToolOf } from 'offlane-core/shared/launcher/held';
@@ -238,13 +242,14 @@ export function Footer({
     );
   }
   if (!action && !said) return null;
-  if (ticked > 1) {
-    // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered.
+  if (footerSaysChosen(ticked, adding)) {
+    // Several chosen: ↵ and ⌘K are for one, so only ⇥ is offered. In Add
+    // Files ↵ adds the files chosen, one too, whichever row is selected.
     return (
       <div className={barPlace(wholeNote)}>
         <Said text={said} count={toastCount} whole={wholeNote} />
         <div className="flex h-launcher-bar shrink-0 items-center gap-1 rounded-launcher-pill-css squircle border border-launcher-line bg-launcher-menu pr-2.5 pl-3.5 text-launcher-small font-medium text-launcher-ink">
-          <span className="mr-1">{ticked} files</span>
+          <span className="mr-1">{chosenCount(ticked)}</span>
           {forTool || adding ? (
             <>
               <span className="mr-1 text-launcher-soft">
