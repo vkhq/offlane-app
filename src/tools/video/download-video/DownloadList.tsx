@@ -437,7 +437,7 @@ function describe(job: Job): string {
       // Shown as a Show in Finder link instead.
       return 'Done';
     case 'canceled':
-      return 'Canceled';
+      return 'Cancelled';
     case 'failed':
       return job.error?.message ?? 'Failed';
   }

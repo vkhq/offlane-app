@@ -1,6 +1,8 @@
 // History counts the files a session's runs were on, not the runs: one file
 // run twice reads as one file.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import type {
@@ -131,4 +133,17 @@ describe('a session with no count of its files', () => {
       'Paused · 2 of 4 downloaded · 1 cancelled',
     );
   });
+});
+
+test('a download stopped reads Cancelled on its card, as in History', () => {
+  // The card is drawn from the live downloads, so its source is read.
+  const card = readFileSync(
+    path.join(
+      import.meta.dirname,
+      '../../tools/video/download-video/DownloadList.tsx',
+    ),
+    'utf8',
+  );
+  assert.match(card, /case 'canceled':\s*return 'Cancelled';/);
+  assert.doesNotMatch(card, /Canceled/);
 });

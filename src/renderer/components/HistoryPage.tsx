@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
 import type { SessionSummary } from 'offlane-core/shared/types';
 import { useDownloads } from '../downloads';
@@ -49,6 +49,42 @@ export function HistoryPage() {
         console.warn('History couldn’t be cleared:', error),
       );
   };
+  // Where the focus goes once a row removed takes its button, and so the
+  // focus, away: the next row's Remove, else the one before's, else Clear
+  // History, else the words an empty History has.
+  const page = useRef<HTMLElement>(null);
+  const removing = useRef<{ id: string; order: string[] } | null>(null);
+  const removeButtons = () => [
+    ...(page.current?.querySelectorAll<HTMLElement>('[data-remove]') ?? []),
+  ];
+  const remove = (id: string) => {
+    const order = removeButtons().map((button) => button.dataset.remove ?? '');
+    removing.current = { id, order };
+    window.sessions.remove(id).catch((error: unknown) => {
+      if (removing.current?.id === id) removing.current = null;
+      console.warn('That session couldn’t be removed:', error);
+    });
+  };
+  useEffect(() => {
+    const was = removing.current;
+    if (!was || sessions.some(({ id }) => id === was.id)) return;
+    removing.current = null;
+    // Never away from where someone has put it since.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    const buttons = removeButtons();
+    const at = was.order.indexOf(was.id);
+    const near = [
+      ...was.order.slice(at + 1),
+      ...was.order.slice(0, at).reverse(),
+    ].flatMap(
+      (id) => buttons.find((button) => button.dataset.remove === id) ?? [],
+    );
+    const next =
+      near[0] ??
+      page.current?.querySelector<HTMLElement>('[data-after-remove]');
+    next?.focus();
+  }, [sessions]);
   const saveRecipe = (id: string) => {
     draftOfSession(id)
       .then((made) => {
@@ -60,7 +96,7 @@ export function HistoryPage() {
   };
 
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col">
+    <main ref={page} className="relative flex min-w-0 flex-1 flex-col">
       <div
         ref={scroller}
         className="relative flex-1 overflow-y-auto mask-[linear-gradient(to_bottom,#000_calc(100%-8rem),transparent)]"
@@ -78,6 +114,7 @@ export function HistoryPage() {
             {sessions.length > 0 && (
               <button
                 type="button"
+                data-after-remove
                 onClick={() => setAsking(true)}
                 className="h-7.5 shrink-0 rounded-lg bg-group px-3 text-[13px] font-medium"
               >
@@ -91,7 +128,13 @@ export function HistoryPage() {
               <span className="grid size-10 place-items-center rounded-full bg-canvas text-ink-soft ring-1 ring-feed-ring">
                 <Clock size={18} />
               </span>
-              <p className="pt-3 text-[14px] font-medium">Nothing here yet</p>
+              <p
+                data-after-remove
+                tabIndex={-1}
+                className="pt-3 text-[14px] font-medium outline-none"
+              >
+                Nothing here yet
+              </p>
               <p className="text-ink-soft">
                 Run any tool and it will show up here.
               </p>
@@ -113,6 +156,7 @@ export function HistoryPage() {
                         last={at === group.length - 1}
                         onOpen={() => openSession(session.id)}
                         onSaveRecipe={() => saveRecipe(session.id)}
+                        onRemove={() => remove(session.id)}
                       />
                     ))}
                   </ol>
@@ -206,6 +250,7 @@ function SessionRow({
   last,
   onOpen,
   onSaveRecipe,
+  onRemove,
 }: {
   session: SessionSummary;
   progress: Map<string, number | null>;
@@ -216,6 +261,7 @@ function SessionRow({
   onOpen: () => void;
   /** Save as Recipe, offered once it has finished. */
   onSaveRecipe: () => void;
+  onRemove: () => void;
 }) {
   // An older session has no shape saved; its picture's own is read once
   // it loads.
@@ -328,13 +374,8 @@ function SessionRow({
         type="button"
         aria-label={`Remove ${session.title} from History`}
         title="Remove from History"
-        onClick={() => {
-          window.sessions
-            .remove(session.id)
-            .catch((error: unknown) =>
-              console.warn('That session couldn’t be removed:', error),
-            );
-        }}
+        data-remove={session.id}
+        onClick={onRemove}
         className={`${rowButton} right-3`}
       >
         <X size={13} />
