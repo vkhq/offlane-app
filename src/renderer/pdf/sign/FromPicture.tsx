@@ -10,7 +10,7 @@ import type { DragEvent } from 'react';
 
 import { rangeFill } from '../../toolkit/rangeFill';
 import { smallButton } from '../../toolkit/styles';
-import { canvasPng, trimmed } from './Draw';
+import { fittedPng, trimmed } from './Draw';
 import {
   INK,
   type InkColour,
@@ -121,7 +121,7 @@ export async function picturePng(
   colour: InkColour,
 ): Promise<Uint8Array | null> {
   const cut = trimmed(inkCanvas(picture, colour));
-  return cut ? canvasPng(cut) : null;
+  return cut ? fittedPng(cut) : null;
 }
 
 export function FromPicture({

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import type { CallOutcome } from 'offlane-core/shared/core/errors';
 import { FRAME_LIMITS, FrameKind } from 'offlane-core/shared/core/wire';
 import {
   MAX_SENT_BYTES,
@@ -15,10 +16,8 @@ import {
   type MethodTable,
   screenHandlers,
 } from '../../../main/ipc/adapter';
-import {
-  MAX_PICTURE_BYTES,
-  registerSignaturesIpc,
-} from '../../../main/pdf/signaturesIpc';
+import { registerSignaturesIpc } from '../../../main/pdf/signaturesIpc';
+import { MOST_PICTURE_BYTES } from '../../../shared/pdf/signatureSize';
 
 const appOrigin = 'app://bundle/main_window';
 
@@ -49,14 +48,14 @@ const pngOf = (data: number[]) =>
 const png = pngOf([0xfb, 0xff, 0xfe, 0x3e, 0x3f]);
 
 /** The channels over a table that notes each call as the wire carries it. */
-function wired() {
+function wired(outcome: CallOutcome = { result: { id: 'made' } }) {
   const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
   const calls: { name: string; params: unknown }[] = [];
   const registry: MethodTable = {
     has: () => true,
     call: async (name, _ctx, params) => {
       calls.push({ name, params: JSON.parse(JSON.stringify(params ?? null)) });
-      return { result: { id: 'made' } };
+      return outcome;
     },
   };
   const ipcMain = {
@@ -155,19 +154,20 @@ describe('keeping a signature', () => {
     assert.deepEqual(calls, []);
   });
 
-  test('one the core’s message has no room for is refused, not left unanswered', async () => {
+  test('one the core has no room for is refused, and the largest it takes sent', async () => {
     const { add, calls } = wired();
     const around = pngOf([]).length;
     const sized = (bytes: number) =>
       pngOf(Array.from({ length: bytes - around }, () => 7));
+    assert.equal(MOST_PICTURE_BYTES, Math.min(778_240, MAX_SENT_BYTES));
+    const most = sized(MOST_PICTURE_BYTES);
+    assert.equal(most.length, MOST_PICTURE_BYTES);
     const label = '😀'.repeat(60);
-    const most = sized(MAX_PICTURE_BYTES);
-    assert.equal(most.length, MAX_PICTURE_BYTES);
     assert.deepEqual(await add({ ...typed, label, png: most }), {
       ok: true,
       value: { id: 'made' },
     });
-    // With a kilobyte for what names the call.
+    // It fits in one message, with a kilobyte for what names the call.
     const size = Buffer.byteLength(JSON.stringify(calls[0])) + 1024;
     assert.ok(size <= FRAME_LIMITS[FrameKind.json]);
     assert.deepEqual(await add({ ...typed, png: sized(most.length + 1) }), {
@@ -175,6 +175,12 @@ describe('keeping a signature', () => {
       error: { message: 'This picture is too large to keep.' },
     });
     assert.equal(calls.length, 1);
+  });
+
+  test('the core’s own refusal reaches the page in its words', async () => {
+    const message = 'This signature is too large once it is made again.';
+    const { add } = wired({ error: { code: -32000, message } });
+    assert.deepEqual(await add(typed), { ok: false, error: { message } });
   });
 
   test('another page’s is refused', async () => {

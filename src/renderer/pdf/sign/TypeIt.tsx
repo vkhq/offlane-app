@@ -9,7 +9,7 @@ import '@fontsource/dancing-script/400.css';
 import '@fontsource/homemade-apple/400.css';
 
 import { INK, type InkColour, MAX_TYPED, cleanTyped, fitWithin } from './ink';
-import { canvasPng, trimmed } from './Draw';
+import { fittedPng, trimmed } from './Draw';
 import { MAX_SIGNATURE_SIDE } from 'offlane-core/shared/pdf/signatures';
 
 export type HandFace = 'caveat' | 'dancing' | 'apple';
@@ -114,7 +114,7 @@ export async function typedPng(
   context.fillStyle = INK[colour].css;
   context.fillText(words, room, size * 1.45);
   const cut = trimmed(canvas);
-  return cut ? canvasPng(cut) : null;
+  return cut ? fittedPng(cut) : null;
 }
 
 export function TypeIt({

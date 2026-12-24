@@ -28,6 +28,7 @@ import {
   withMargin,
 } from './ink';
 import { MAX_SIGNATURE_SIDE } from 'offlane-core/shared/pdf/signatures';
+import { fitPicture } from '../../../shared/pdf/signatureSize';
 
 /** How many canvas pixels a kept signature has for each pixel of the pad:
  *  enough to print sharply at the size a signature is placed. */
@@ -51,7 +52,7 @@ function pathOf(shapes: readonly Shape[], scale: number, at = { x: 0, y: 0 }) {
 }
 
 /** A canvas's picture as PNG bytes. */
-export function canvasPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+function canvasPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((done, fail) => {
     canvas.toBlob((blob) => {
       if (!blob) {
@@ -62,6 +63,23 @@ export function canvasPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
     }, 'image/png');
   });
 }
+
+/** A canvas's picture as a PNG small enough to be kept, made smaller for
+ *  that if it must be; or an error with the words to say it can't. */
+export const fittedPng = (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
+  fitPicture(Math.max(canvas.width, canvas.height), (side) => {
+    const { width, height } = fitWithin(canvas.width, canvas.height, side);
+    if (width === canvas.width && height === canvas.height) {
+      return canvasPng(canvas);
+    }
+    const smaller = document.createElement('canvas');
+    smaller.width = width;
+    smaller.height = height;
+    const context = smaller.getContext('2d');
+    if (context) context.imageSmoothingQuality = 'high';
+    context?.drawImage(canvas, 0, 0, width, height);
+    return canvasPng(smaller);
+  });
 
 /**
  * A canvas cut down to the ink on it, with a small margin, or null when
@@ -110,7 +128,7 @@ export async function drawnPng(
   context.fillStyle = INK[colour].css;
   context.fill(pathOf(shapes, size.width / framed.width, framed), 'nonzero');
   const cut = trimmed(canvas);
-  return cut ? canvasPng(cut) : null;
+  return cut ? fittedPng(cut) : null;
 }
 
 /** Where a pointer event is on the pad, and when. */

@@ -4,7 +4,6 @@
 // with an IpcResult. What the page sends is untrusted; the store checks it
 // all. A new signature's picture is checked here too, before it is made into
 // the text it goes to the core as.
-import { FRAME_LIMITS, FrameKind } from 'offlane-core/shared/core/wire';
 import {
   checkNewSignature,
   SIGNATURES_IPC,
@@ -15,14 +14,10 @@ import {
   type MethodTable,
   type screenHandlers,
 } from '../ipc/adapter';
-
-/**
- * The most bytes a picture can have and still fit, as base64, in the one
- * message the core takes it in: four letters for every three bytes, with
- * room left for the rest of the call. A larger one would never be answered.
- */
-export const MAX_PICTURE_BYTES =
-  Math.floor((FRAME_LIMITS[FrameKind.json] - 8 * 1024) / 4) * 3;
+import {
+  MOST_PICTURE_BYTES,
+  PICTURE_TOO_LARGE,
+} from '../../shared/pdf/signatureSize';
 
 export function registerSignaturesIpc(deps: {
   ipcHandle: ReturnType<typeof ipcAdapter>;
@@ -38,9 +33,9 @@ export function registerSignaturesIpc(deps: {
     const checked = checkNewSignature(sent);
     if (!checked.ok) throw new Error(checked.message);
     const { label, kind, png, keep } = checked.value;
-    if (png.length > MAX_PICTURE_BYTES) {
-      throw new Error('This picture is too large to keep.');
-    }
+    // The page makes its pictures fit (see fitPicture), so this is one it
+    // didn't make.
+    if (png.length > MOST_PICTURE_BYTES) throw new Error(PICTURE_TOO_LARGE);
     // The core is sent JSON, which can't carry bytes: they go as base64.
     return callForPage(registry, page, 'signatures.add', {
       signature: {
