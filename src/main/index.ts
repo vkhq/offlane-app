@@ -169,6 +169,7 @@ import {
   type MethodTable,
   pageGuard,
   pageTopics,
+  screenHandlers,
   socketMethods,
 } from './ipc/adapter';
 import { inPieces } from './ipc/pieces';
@@ -1567,7 +1568,12 @@ registerMacIpc({
 // The engines each tool offers, for its Engine option.
 registerEngineIpc({ ipcHandle: mainIpc.ipcHandle });
 // Saved signatures, for signing PDFs.
-registerSignaturesIpc({ ipcHandle: mainIpc.ipcHandle });
+registerSignaturesIpc({
+  ipcHandle: mainIpc.ipcHandle,
+  handleFrom: screenHandlers({ ipcMain: pageIpc, appOrigin: pageOrigin })
+    .handleFrom,
+  registry,
+});
 
 // Pad: a small window of pages, kept above other windows while it shows.
 // Its pages are the core's; the window, and where it was, are the app's.
