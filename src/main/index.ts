@@ -232,6 +232,7 @@ import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
 import { endPageRecovery, recoverPage } from './pageRecovery';
+import { PageSaves } from './pageSaves';
 import { logWindowLife } from './windowLog';
 import {
   type DeepLink,
@@ -1246,9 +1247,34 @@ pageIpc.on(APP_IPC.canvasShown, (_event, shown: unknown) => {
   canvasShown = shown === true;
 });
 
+/** What the main window's page has yet to save to History, which closing
+ *  the window and quitting wait for. */
+const pageSaves = new PageSaves();
+pageIpc.on(APP_IPC.saving, (_event, saving: unknown) => {
+  pageSaves.set(saving === true);
+});
+
 /** Whether ⌘Q put the app's windows away, and with them the Dock icon,
  *  until a window opens again. */
 let windowsPutAway = false;
+
+/** Whether the main window closes once its page has saved (see pageSaves). */
+let closeWaits = false;
+
+/** The main window is wanted again: a close still waiting is called off,
+ *  so what is opened in it doesn't go with it. */
+const keepWindow = (): void => {
+  if (!closeWaits) return;
+  closeWaits = false;
+  windowsPutAway = false;
+  updateDock();
+};
+
+/** The main window, if it is open, for opening something in it. */
+const wantedWindow = (): BrowserWindow | null => {
+  keepWindow();
+  return mainWindow;
+};
 
 /**
  * The Dock icon is the window's: without one the app has none, and only the
@@ -1297,7 +1323,11 @@ const confirmQuit = async (words: QuitWords): Promise<boolean> =>
  * down or logging out, which quit only the app, as they always have.
  */
 const quitFlow = new QuitFlow({
-  ask: (force) => work.quit(force),
+  // The page saves what it has yet to while the core is still there.
+  ask: async (force) => {
+    await pageSaves.settled();
+    return work.quit(force);
+  },
   confirm: confirmQuit,
   // With the core in this process, the app's quit stops it (see
   // will-quit); over the socket, the app lets go of it at once.
@@ -1351,7 +1381,7 @@ const openLauncherPage = (request: OpenRequest): void => {
         { ...request, via: 'launcher' },
         {
           hidePanel: async () => {},
-          getMainWindow: () => mainWindow,
+          getMainWindow: wantedWindow,
           createMainWindow: createWindow,
           shown: () => windowShown('launcher'),
         },
@@ -1481,7 +1511,9 @@ const createWindow = (): void => {
   // A reload starts with no canvas until the page says it shows one.
   window.webContents.on('did-start-loading', () => {
     canvasShown = false;
+    pageSaves.set(false);
   });
+  window.webContents.on('render-process-gone', () => pageSaves.set(false));
   // A page loaded again has forgotten the look it was told.
   window.webContents.on('did-finish-load', () => appLook.pageLoaded());
   window.webContents.on('before-input-event', (_event, input) => {
@@ -1507,7 +1539,10 @@ const createWindow = (): void => {
     return { action: 'deny' };
   });
   window.on('closed', () => {
-    if (mainWindow === window) mainWindow = null;
+    if (mainWindow === window) {
+      mainWindow = null;
+      pageSaves.set(false);
+    }
     // A window that is gone no longer has the person's attention.
     usage.focus(false);
     updateDock();
@@ -1518,7 +1553,18 @@ const createWindow = (): void => {
   window.on('blur', () => usage.focus(false));
   // Shown, or new: the Dock's bar is set on it as things stand.
   window.on('show', () => dockProgress.windowShown());
-  window.on('close', () => dockProgress.windowClosing());
+  window.on('close', (event) => {
+    // Quitting has waited already; held now, the quit would be called off.
+    const closeAgain = () => {
+      if (closeWaits && !window.isDestroyed()) window.close();
+    };
+    if (!quitting && pageSaves.hold(event, closeAgain)) {
+      closeWaits = true;
+      return;
+    }
+    closeWaits = false;
+    dockProgress.windowClosing();
+  });
   window.once('ready-to-show', () => dockProgress.windowShown());
 
   window.loadURL(pageUrl);
@@ -2012,7 +2058,7 @@ registerMeetingsIpc({
       hidePanel: async () => {
         launcher?.dismiss();
       },
-      getMainWindow: () => mainWindow,
+      getMainWindow: wantedWindow,
       createMainWindow: createWindow,
     }),
   letGo: (page) => work.pdfMethods.dropOwner(localOwner(page)),
@@ -2042,7 +2088,7 @@ registerMeetingNotesIpc({
       hidePanel: async () => {
         launcher?.dismiss();
       },
-      getMainWindow: () => mainWindow,
+      getMainWindow: wantedWindow,
       createMainWindow: createWindow,
     }),
 });
@@ -2075,7 +2121,7 @@ const showJob = async (id: string | null): Promise<void> => {
       hidePanel: async () => {
         launcher?.dismiss();
       },
-      getMainWindow: () => mainWindow,
+      getMainWindow: wantedWindow,
       createMainWindow: createWindow,
     },
   );
@@ -2155,6 +2201,7 @@ const startedForLauncher = (): boolean => {
 const showMainWindow = async (
   via: Parameters<typeof windowShown>[0],
 ): Promise<void> => {
+  keepWindow();
   if (!mainWindow?.isFocused()) windowShown(via);
   if (!mainWindow) createWindow();
   // Until the Dock icon is back, the app can't come to the front.
@@ -2196,7 +2243,7 @@ const signedIn = async (
       hidePanel: async () => {
         launcher?.dismiss();
       },
-      getMainWindow: () => mainWindow,
+      getMainWindow: wantedWindow,
       createMainWindow: createWindow,
     },
   );
@@ -2317,7 +2364,7 @@ const openDeepLink = async (raw: string): Promise<void> => {
         hidePanel: async () => {
           launcher?.dismiss();
         },
-        getMainWindow: () => mainWindow,
+        getMainWindow: wantedWindow,
         createMainWindow: createWindow,
         shown: () => windowShown('link'),
       },
@@ -2331,7 +2378,7 @@ const openDeepLink = async (raw: string): Promise<void> => {
     hidePanel: async () => {
       launcher?.dismiss();
     },
-    getMainWindow: () => mainWindow,
+    getMainWindow: wantedWindow,
     createMainWindow: createWindow,
     shown: () => {
       if (!said) windowShown('link');
@@ -2349,7 +2396,7 @@ const openDeepLink = async (raw: string): Promise<void> => {
     );
     return;
   }
-  if (!mainWindow) {
+  if (!wantedWindow()) {
     createWindow();
     deps.shown();
   }
@@ -2603,6 +2650,7 @@ const appReady = app.whenReady().then(async () => {
         registry,
         isQuitting: () => quitting,
         getMainWindow: () => mainWindow,
+        wantedWindow,
         createMainWindow: createWindow,
         folderAsked: () => {
           const name = quicklinkFolder.take();
@@ -2727,6 +2775,7 @@ const appReady = app.whenReady().then(async () => {
       () => {
         if (quitting) return;
         if (fromStart) windowShown('start');
+        keepWindow();
         if (!mainWindow) createWindow();
         mainWindow?.show();
         app.focus({ steal: true });
@@ -2761,6 +2810,7 @@ const appReady = app.whenReady().then(async () => {
   app.on('activate', () => {
     // The Dock icon was clicked: the window opens, or comes forward unless
     // it was in front already.
+    keepWindow();
     if (!mainWindow?.isFocused()) windowShown('dock');
     if (!mainWindow) createWindow();
   });
@@ -2784,6 +2834,8 @@ const QUIT_WITHIN = quitWithinMs(coreMode === 'socket', SHUTDOWN_MS);
 /** Quitting: once before-quit has come, and once the core's shutdown is
  *  done (see will-quit below). */
 let quitting = false;
+/** Ends the app if quitting takes too long, from when it was first asked. */
+let quitBy: ReturnType<typeof setTimeout> | undefined;
 let coreStopped = false;
 
 /** Stops the core's work (in this process), or lets go of the core (over
@@ -2822,16 +2874,18 @@ app.on('window-all-closed', () => {
 
 // Quitting begins: the screen's part. The launcher's hotkey goes first, so
 // other apps can have it at once; the windows then close.
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   if (quitting) return;
-  quitting = true;
-  endPageRecovery();
   // However the steps go, the app is gone soon after it is asked to quit:
   // never a closed window with the app still in the Dock.
-  setTimeout(() => {
+  quitBy ??= setTimeout(() => {
     console.error(`[quit] still running after ${QUIT_WITHIN} ms; exiting`);
     app.exit(0);
   }, QUIT_WITHIN);
+  // The page's last change is saved first, while its window is there.
+  if (pageSaves.hold(event, () => app.quit())) return;
+  quitting = true;
+  endPageRecovery();
   try {
     unregisterHotkeys();
   } catch (error) {

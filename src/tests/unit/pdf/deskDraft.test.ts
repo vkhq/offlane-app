@@ -26,6 +26,7 @@ before(async () => {
   const view = {
     document: page,
     usage: {},
+    app: { setSaving() {} },
     HTMLElement: FakeElement,
     HTMLIFrameElement: class {},
     addEventListener() {},

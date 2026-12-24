@@ -184,6 +184,7 @@ contextBridge.exposeInMainWorld('app', {
   onLook: (cb: (look: AppLook) => void): (() => void) => look.subscribe(cb),
   quit: () => ipcRenderer.send('quit'),
   setCanvasShown: (shown: boolean) => ipcRenderer.send('canvas-shown', shown),
+  setSaving: (saving: boolean) => ipcRenderer.send('page-saving', saving),
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),
   /** The commit the app was built from, shortened, or '' when the build
    *  wrote none. Anything else main answered is taken as none. */

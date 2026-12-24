@@ -84,6 +84,9 @@ export type Given = {
   startAfresh: StartAfresh;
   openSeeded: (path: string, values: Record<string, unknown>) => void;
   place: PagePlace;
+  /** What the page keeps, as last drawn, and changing it. */
+  note: string;
+  setNote: (note: string) => void;
 };
 /** The newest given to each tool's page. */
 export const given: Record<string, Given> = {};
@@ -104,11 +107,12 @@ const {
   TabContext,
   clearTabState,
   readTabValue,
+  useTabState,
 } =
   require('../../renderer/tabState') as typeof import('../../renderer/tabState');
 const { StartAfreshContext } =
   require('../../renderer/freshPage') as typeof import('../../renderer/freshPage');
-const { useSession } =
+const { saveTabNow, useSession } =
   require('../../renderer/sessions') as typeof import('../../renderer/sessions');
 const { App } =
   require('../../renderer/app/App') as typeof import('../../renderer/app/App');
@@ -122,7 +126,10 @@ function ProbePage({ tool }: { tool: Tool }) {
     doing: 'Doing',
     done: 'Done',
   }));
+  const [note, setNote] = useTabState('note', '');
   given[tool.id] = {
+    note,
+    setNote,
     tabId: useContext(TabContext),
     toolId: tool.id,
     record: session.record,
@@ -199,6 +206,13 @@ export async function openWindow(
       if (!tab) throw new Error(`No tab ${id}`);
       click(tab.querySelector('[role="tab"]')!);
     },
+    /** Opens the menu of the tab `id`, which the test's menu answers. */
+    menuOf(id: string) {
+      const tab = strip().find((one) => one.dataset.tabId === id);
+      if (!tab) throw new Error(`No tab ${id}`);
+      const target = tab.querySelector('[role="tab"]')!;
+      target.dispatch(new FakeEvent('contextmenu', target, null));
+    },
     /** Clicks `target`, and lets what comes of it come to rest. */
     async press(target: FakeElement) {
       click(target);
@@ -258,7 +272,12 @@ export async function openWindow(
       root.unmount();
       await rest();
       page.body.removeChild(box);
-      for (const { id } of saved().tabs) clearTabState(id);
+      for (const { id } of saved().tabs) {
+        // As the app does before it forgets one.
+        saveTabNow(id);
+        clearTabState(id);
+      }
+      await rest();
       storage.clear();
       Object.assign(address, { pathname: base, search: '' });
     },

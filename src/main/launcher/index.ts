@@ -117,6 +117,8 @@ export interface LauncherDeps {
   isQuitting: () => boolean;
   /** The main window, where a picked tool opens; null once it's closed. */
   getMainWindow: () => BrowserWindow | null;
+  /** The same, to open something in it: one waiting to close stays. */
+  wantedWindow: () => BrowserWindow | null;
   /** Opens the main window again after it was closed. */
   createMainWindow: () => void;
   /** The folder the scripts folder's dialog opens at (see
@@ -529,7 +531,7 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     const asked = via === 'launcher' ? { ...request, via } : request;
     return openPage(asked, {
       hidePanel: () => current.hide(),
-      getMainWindow: deps.getMainWindow,
+      getMainWindow: deps.wantedWindow,
       createMainWindow: deps.createMainWindow,
       shown: () => deps.windowShown?.(via),
     });

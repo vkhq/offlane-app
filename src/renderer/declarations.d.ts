@@ -33,6 +33,8 @@ interface Window {
     /** Says whether a tool's canvas is on screen: while one is, Cmd +, −
      *  and 0 zoom it rather than the whole app. */
     setCanvasShown: (shown: boolean) => void;
+    /** Tells main whether there is something still to save to History. */
+    setSaving: (saving: boolean) => void;
     /** Shows a native menu at the pointer; resolves to the chosen id. */
     contextMenu: (lines: MenuLine[]) => Promise<string | null>;
     /** Opens pages picked in the launcher (`path`): a tool in a new tab,

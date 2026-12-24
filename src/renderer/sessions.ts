@@ -73,6 +73,30 @@ export const sessionParam = 'session_id';
 export const sessionUrl = (toolId: string, id: string) =>
   `/${toolId}?${sessionParam}=${encodeURIComponent(id)}`;
 
+/** Each page's save that waits for the page to settle, by the save, with
+ *  its tab. */
+const waiting = new Map<() => Promise<void>, string>();
+
+/** Sessions being saved, by id, with what the last save of each holds, until
+ *  it is written: a page opened meanwhile is filled from that. */
+const beingSaved = new Map<string, { state: Promise<string> }>();
+
+/** Tells main whether anything is still to be saved, so the window isn't
+ *  closed on it (see main/pageSaves.ts). */
+let told = false;
+function tellSaving() {
+  const saving = waiting.size > 0 || beingSaved.size > 0;
+  if (saving === told) return;
+  told = saving;
+  window.app.setSaving(saving);
+}
+
+/** Saves now what the tab's page has yet to save, before what the tab holds
+ *  is forgotten as it closes or is reloaded. */
+export function saveTabNow(tabId: string) {
+  for (const [save, of] of waiting) if (of === tabId) void save();
+}
+
 const urlSession = (search: string) =>
   new URLSearchParams(search).get(sessionParam);
 
@@ -116,8 +140,14 @@ export function useSessionRoute() {
       return;
     }
     let live = true;
-    window.sessions
-      .get(wanted)
+    // Just closed or reloaded, it may not be written yet: what is being
+    // saved is newer than what the database holds.
+    const fromDatabase = () => window.sessions.get(wanted);
+    const saving = beingSaved.get(wanted);
+    (saving
+      ? saving.state.then((state) => ({ state }), fromDatabase)
+      : fromDatabase()
+    )
       .then((session) => {
         if (!live) return;
         clearTabPage(tabId, pathname);
@@ -374,32 +404,57 @@ export function useSession(
   /** Makes `next` the page's session, or none, in its address too. */
   const point = useCallback(
     (next: string | null) => {
-      if (pointAt(next)) setId(next);
+      if (!pointAt(next)) return;
+      // At once, for a save that comes before the page is drawn again, or
+      // when it never is.
+      latest.current = { ...latest.current, id: next };
+      setId(next);
     },
     [setId, pointAt],
   );
 
+  /** Saves the page as it is now: what it holds is read at once, so it can
+   *  be cleared straight after. */
   const save = useCallback(async () => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
+    waiting.delete(save);
     const { id: sessionId, label: labelOf } = latest.current;
     const shown = sessionId && labelOf();
-    if (!sessionId || !shown) return;
+    if (!sessionId || !shown) return tellSaving();
+    const kept = {
+      state: serialize(snapshotTab(tabId, pathname)).then((state) =>
+        JSON.stringify(state),
+      ),
+    };
+    beingSaved.set(sessionId, kept);
+    tellSaving();
     try {
-      const state = await serialize(snapshotTab(tabId, pathname));
+      const state = await kept.state;
       await window.sessions.save({
         id: sessionId,
         toolId,
         title: shown.title,
         summary: shown.summary,
         meta: await metaOf(shown),
-        state: JSON.stringify(state),
+        state,
       });
     } catch (error) {
       // History misses this change; the page itself carries on.
       console.error('[sessions] save failed:', error);
+    } finally {
+      if (beingSaved.get(sessionId) === kept) beingSaved.delete(sessionId);
+      tellSaving();
     }
   }, [tabId, pathname, toolId]);
+
+  /** Saves once the page has settled: nothing more changed for a moment. */
+  const saveSoon = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save(), settle);
+    waiting.set(save, tabId);
+    tellSaving();
+  }, [save, tabId]);
 
   // Saves a moment after the page's state settles, once there is a session.
   useEffect(() => {
@@ -407,22 +462,20 @@ export function useSession(
     const off = onTabStateChange((changedTab, slot) => {
       if (changedTab !== tabId || !slot.startsWith(prefix)) return;
       if (!latest.current.id) return;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void save(), settle);
+      saveSoon();
     });
     return () => {
       off();
       // Leaving the page (another tab, another tool) saves what is pending.
       if (timer.current !== undefined) void save();
     };
-  }, [tabId, pathname, save]);
+  }, [tabId, pathname, save, saveSoon]);
 
   // Its runs starting and finishing change how History shows it.
   useEffect(() => {
     if (!latest.current.id || watch === undefined) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void save(), settle);
-  }, [watch, save]);
+    saveSoon();
+  }, [watch, saveSoon]);
 
   // A session started by an answer this page asked for before its tab was
   // switched away from and back: the page drawn since takes it on.
@@ -432,8 +485,7 @@ export function useSession(
     if (held === id) return;
     setId(held);
     if (!held) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void save(), settle);
+    saveSoon();
   });
 
   /** Starts the session, if it hasn't started, and saves it. */
@@ -448,18 +500,22 @@ export function useSession(
     if (latest.current.id && held !== latest.current.id) return;
     if (!held) point(crypto.randomUUID());
     // The new id, and the action's own state, are saved once they settle.
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void save(), settle);
-  }, [drawn, place, tabId, pathname, point, save]);
+    saveSoon();
+  }, [drawn, place, tabId, pathname, point, saveSoon]);
 
   /** Ends the session; the page's next action starts another. */
   const reset = useCallback(() => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
     // Only its own: the tab may have gone on to another since.
     const own = latest.current.id;
-    if (own && readTabValue(tabId, pathname, 'session') === own) point(null);
-  }, [tabId, pathname, point]);
+    const holds = own && readTabValue(tabId, pathname, 'session') === own;
+    // Its last change is still in History's entry, however soon it ended.
+    if (holds && timer.current !== undefined) void save();
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    waiting.delete(save);
+    tellSaving();
+    if (holds) point(null);
+  }, [tabId, pathname, point, save]);
 
   return { record, reset };
 }

@@ -95,6 +95,8 @@ export const APP_IPC = {
   quit: 'quit',
   /** page → main, one way: whether a tool's canvas is on screen. */
   canvasShown: 'canvas-shown',
+  /** page → main, one way: whether it has something to save to History. */
+  saving: 'page-saving',
   version: 'app-version',
   /** The commit the app was built from, shortened; '' when not known. */
   commit: 'app-commit',
@@ -119,6 +121,7 @@ export const PAGE_CHANNELS: Readonly<Record<string, PageChannel>> =
     // The window itself.
     [APP_IPC.quit]: main(null),
     [APP_IPC.canvasShown]: main(null),
+    [APP_IPC.saving]: main(null),
     [APP_IPC.version]: main(null),
     [APP_IPC.commit]: main(null),
     [APP_IPC.contextMenu]: main(null),

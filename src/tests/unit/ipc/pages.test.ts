@@ -414,6 +414,7 @@ describe('the table of channels', () => {
         // The window, its menu and its player.
         APP_IPC.quit,
         APP_IPC.canvasShown,
+        APP_IPC.saving,
         APP_IPC.version,
         APP_IPC.commit,
         APP_IPC.contextMenu,

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { flushSync } from 'react-dom';
+
 import { basename } from '../app/basename';
 import {
   type PagePlace,
@@ -8,6 +10,7 @@ import {
   seedTab,
   snapshotTab,
 } from '../tabState';
+import { saveTabNow } from '../sessions';
 import { tools } from '../tools';
 import { pages } from './Sidebar';
 import { isEmptyPage, reusableTab, tabHolding } from './tabWork';
@@ -59,6 +62,12 @@ function insertAfter(tabs: Tab[], tab: Tab, afterId?: string) {
   return [...tabs.slice(0, at), tab, ...tabs.slice(at)];
 }
 
+/** Forgets what a tab held, once its page has saved it to its session. */
+function forget(id: string) {
+  saveTabNow(id);
+  clearTabState(id);
+}
+
 /**
  * Closes the given tabs and remembers them for reopening. If the active one
  * goes, the tab `fallbackId` is shown, or else the active tab's right-hand
@@ -78,7 +87,7 @@ function closeTabs(
     .reverse();
   const closed = [...current.closed, ...shutNow].slice(-closedLimit);
   // A reopened tab gets a new id and starts afresh, so their pages' state goes.
-  shutNow.forEach(({ tab }) => clearTabState(tab.id));
+  shutNow.forEach(({ tab }) => forget(tab.id));
   if (tabs.some((tab) => tab.id === current.activeId)) {
     return { tabs, activeId: current.activeId, closed };
   }
@@ -332,6 +341,14 @@ export function useTabs() {
     setState(latest.current);
   }, []);
 
+  // Draws what the page has been told and not yet drawn, so it is all there
+  // to save before the page goes.
+  const [, redraw] = useState(0);
+  const drawNow = useCallback(
+    () => flushSync(() => redraw((count) => count + 1)),
+    [],
+  );
+
   useEffect(() => saveTabs(state), [state]);
 
   const active =
@@ -527,7 +544,8 @@ export function useTabs() {
    */
   const reload = useCallback(
     (id: string) => {
-      clearTabState(id);
+      drawNow();
+      forget(id);
       change((current) => ({
         ...current,
         tabs: current.tabs.map((tab) =>
@@ -535,7 +553,7 @@ export function useTabs() {
         ),
       }));
     },
-    [change],
+    [change, drawNow],
   );
 
   /**
@@ -586,6 +604,7 @@ export function useTabs() {
   /** Closes every tab but this one and the pinned ones, and shows this one. */
   const closeOthers = useCallback(
     (id: string) => {
+      drawNow();
       change((current) =>
         // The tab may have gone while its menu was open.
         current.tabs.some((tab) => tab.id === id)
@@ -593,12 +612,13 @@ export function useTabs() {
           : current,
       );
     },
-    [change],
+    [change, drawNow],
   );
 
   /** Closes the unpinned tabs to the right of this one. */
   const closeToRight = useCallback(
     (id: string) => {
+      drawNow();
       change((current) => {
         const at = current.tabs.findIndex((tab) => tab.id === id);
         if (at < 0) return current;
@@ -610,7 +630,7 @@ export function useTabs() {
         );
       });
     },
-    [change],
+    [change, drawNow],
   );
 
   const select = useCallback(
@@ -629,9 +649,10 @@ export function useTabs() {
    */
   const close = useCallback(
     (id: string) => {
+      drawNow();
       change((current) => closeTabs(current, (tab) => tab.id === id));
     },
-    [change],
+    [change, drawNow],
   );
 
   /**
