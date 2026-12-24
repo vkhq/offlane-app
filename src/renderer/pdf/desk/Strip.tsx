@@ -6,7 +6,6 @@
 // so History, the launcher and notifications know them too.
 
 import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 import { type Made, stripHeard, stripOf } from '../../../shared/pdf/deskRun';
 import { fileKindOf } from 'offlane-core/shared/fileKinds';
@@ -21,12 +20,7 @@ import {
   Info,
   X,
 } from '../../components/icons';
-import {
-  OpenSeededContext,
-  TabContext,
-  clearTabPage,
-  seedTab,
-} from '../../tabState';
+import { OpenSeededContext, PlaceContext } from '../../tabState';
 import { HandBack } from '../../toolkit/HandBack';
 import { revealLabel } from '../../toolkit/ResultCard';
 import { iconButton, smallButton } from '../../toolkit/styles';
@@ -47,9 +41,8 @@ export function Strip({
   toolId: string;
 }) {
   const { nextTools } = useDesk();
-  const tabId = useContext(TabContext);
   const openSeeded = useContext(OpenSeededContext);
-  const navigate = useNavigate();
+  const place = useContext(PlaceContext);
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
   const savedId = useId();
@@ -138,9 +131,7 @@ export function Strip({
           openSeeded(path, values);
           return;
         }
-        clearTabPage(tabId, path);
-        seedTab(tabId, path, values);
-        navigate(path);
+        place.go(path, values);
       })
       .catch(warn('The next tool could not be opened'));
   };

@@ -274,6 +274,14 @@ export function StillNeededScreen({
   const shown = useRef(first?.items.length ?? 0);
   shown.current = list?.items.length ?? shown.current;
 
+  /** Whether the screen is still there, for a press answered after it was
+   *  closed: that one takes the person nowhere. */
+  const there = useRef(true);
+  useEffect(() => {
+    there.current = true;
+    return () => void (there.current = false);
+  }, []);
+
   const refresh = useRef(async () => {});
   refresh.current = async () => {
     if (!turn) return;
@@ -316,7 +324,7 @@ export function StillNeededScreen({
     try {
       const { go, item } = await turn.press(key);
       if (go !== null && go !== 'launcher') {
-        onGo(go, item);
+        if (there.current) onGo(go, item);
         return;
       }
       await refresh.current();

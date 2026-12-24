@@ -150,6 +150,6 @@ test('the window draws every tab’s page inside one', () => {
   );
   assert.match(
     shellSource,
-    /<PageBoundary\s+path=\{pathOf\(active\)\}\s+onReload=\{\(\) => reload\(active\.id\)\}\s*>\s*<Routes [\s\S]*<\/Routes>\s*<\/PageBoundary>/,
+    /<PageBoundary\s+path=\{pathOf\(active\)\}\s+onReload=\{\(\) => reload\(active\.id\)\}\s*>\s*<Routes>[\s\S]*<\/Routes>\s*<\/PageBoundary>/,
   );
 });

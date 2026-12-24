@@ -126,6 +126,39 @@ export const OpenSeededContext = createContext<
   ) => void
 >(() => {});
 
+/**
+ * How a tab's page changes its own tab, at once or by an answer that comes
+ * later. Whatever the person has done since, only the tab the page belongs
+ * to changes, showing or not; once that is closed or reloaded, nothing does.
+ */
+export type PagePlace = {
+  /** Whether its tab is open and still has this page. */
+  open: () => boolean;
+  /** Whether it is the page the person sees. */
+  showing: () => boolean;
+  /** Whether the person sees it, or another visit of its tab to the same
+   *  page, which shares its values. */
+  inView: () => boolean;
+  /** Puts `to` in place of the page's own address, as a session starts or
+   *  ends, adding no history; of the visit nearest to where its tab is,
+   *  when the tab has been to the page more than once. False when the page
+   *  is gone, and nothing was changed. */
+  point: (to: string) => boolean;
+  /** Follows a link to `to` in its tab, while it is still on this page;
+   *  the page there starts with `values`, if given, by tab-state key. */
+  go: (to: string, values?: Record<string, unknown>) => void;
+};
+
+/** The place of the page below. A page shown outside the app's tabs has no
+ *  address to change. */
+export const PlaceContext = createContext<PagePlace>({
+  open: () => true,
+  showing: () => true,
+  inView: () => true,
+  point: () => true,
+  go: () => {},
+});
+
 /** The page as it is drawn now, until it starts over (see FreshPage). Then
  *  it is `over`: an answer still on its way to it isn't the next one's. */
 export const PageDrawnContext = createContext({ over: false });

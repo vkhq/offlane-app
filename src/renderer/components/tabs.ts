@@ -1,7 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { clearTabPage, clearTabState, seedTab, snapshotTab } from '../tabState';
+import { basename } from '../app/basename';
+import {
+  type PagePlace,
+  clearTabPage,
+  clearTabState,
+  seedTab,
+  snapshotTab,
+} from '../tabState';
 import { tools } from '../tools';
 import { pages } from './Sidebar';
 import { isEmptyPage, reusableTab, tabHolding } from './tabWork';
@@ -226,23 +232,31 @@ function openIn(
 }
 
 /**
- * Where a navigation to `to` lands: Home lives only in the pinned tab, so
- * going there selects it, as going to a single-tab page already open does; a
- * page picked from the pinned tab opens in a new tab; anything else goes in
- * the active tab, dropping its forward history.
+ * Where a link to `to` lands, followed in the tab `fromId`: Home lives only
+ * in the pinned tab, so going there selects it, as going to a single-tab
+ * page already open does; a page picked from the pinned tab opens in a new
+ * tab; anything else goes in the tab itself, dropping its forward history.
+ * From a tab that isn't showing, only that tab changes, if anything does:
+ * no other tab is opened or shown.
  */
-function follow(current: TabsState, to: string): TabsState {
-  if (to === '/') return { ...current, activeId: homeId };
+function follow(
+  current: TabsState,
+  to: string,
+  fromId = current.activeId,
+): TabsState {
+  if (to !== '/' && !isPage(to)) return current;
   const single = singleTab(current.tabs, to);
-  if (single) return { ...current, activeId: single.id };
-  if (current.activeId === homeId) {
+  if (to === '/' || single || fromId === homeId) {
+    if (fromId !== current.activeId) return current;
+    if (to === '/') return { ...current, activeId: homeId };
+    if (single) return { ...current, activeId: single.id };
     const tab = createTab(to);
     return { ...current, tabs: [...current.tabs, tab], activeId: tab.id };
   }
   return {
     ...current,
     tabs: current.tabs.map((tab) =>
-      tab.id !== current.activeId || pathOf(tab) === to
+      tab.id !== fromId || pathOf(tab) === to
         ? tab
         : {
             ...tab,
@@ -253,21 +267,56 @@ function follow(current: TabsState, to: string): TabsState {
   };
 }
 
+/** The window's address for a page. */
+export const addressOf = (path: string) =>
+  path === '/' ? basename : `${basename}${path}`;
+
+/** The page such an address is for; Home for any other. */
+export const pageAt = (address: string) =>
+  address.startsWith(`${basename}/`) ? address.slice(basename.length) : '/';
+
+/** A page of a tab: which tab, where in its history, and since which
+ *  reload of it. */
+type Place = { tabId: string; at: number; reloads: number; page: string };
+
+/** The tab a page belongs to, while it is open, hasn't been reloaded since,
+ *  and still has the page in its history; else undefined. */
+const tabOf = (current: TabsState, { tabId, at, reloads, page }: Place) =>
+  current.tabs.find(
+    (tab) =>
+      tab.id === tabId &&
+      (tab.reloads ?? 0) === reloads &&
+      tab.entries[at] !== undefined &&
+      pagePath(tab.entries[at]) === page,
+  );
+
 /**
- * The open tabs and which one is showing. The router's location is the page
- * the app is on: links and `go` navigate, and the tabs follow, recording the
- * page in the active tab's history. Each tab keeps that history of its own,
- * which one window's history cannot, so Back and Forward step through it,
- * and switching, stepping or closing tabs moves the location to match.
+ * Which entry of its tab's history a page's address is: its own, unless the
+ * tab has since visited the same page again. Its visits share one set of
+ * values, so the one nearest to where the tab is now speaks for them all.
+ */
+function entryOf(tab: Tab, page: string) {
+  const visits = tab.entries.flatMap((entry, index) =>
+    pagePath(entry) === page ? [index] : [],
+  );
+  const away = (index: number) => Math.abs(index - tab.index);
+  return visits.reduce((best, index) =>
+    away(index) < away(best) ? index : best,
+  );
+}
+
+/**
+ * The open tabs and which one is showing. They are the one owner of what
+ * page the app is on: a link, `go`, and a page changing its own address
+ * each change the tabs, and the router's location (see TabsRouter) and the
+ * window's address only follow. Each tab keeps a history of its own, which
+ * one window's history cannot, so Back and Forward step through it.
  */
 export function useTabs() {
-  const location = useLocation();
-  const navigate = useNavigate();
-
   const [state, setState] = useState<TabsState>(() => {
     const saved = savedTabs();
     if (saved) return saved;
-    const start = location.pathname + location.search;
+    const start = pageAt(window.location.pathname + window.location.search);
     if (start === '/' || !isPage(start)) {
       return { tabs: [homeTab], activeId: homeId, closed: [] };
     }
@@ -275,73 +324,104 @@ export function useTabs() {
     return { tabs: [homeTab, tab], activeId: tab.id, closed: [] };
   });
 
-  useEffect(() => saveTabs(state), [state]);
-  // The tabs as last drawn, to choose where a page with values goes before
-  // they are written (see openSeeded).
+  // The tabs as they are now, every change made so far included, drawn yet
+  // or not: what is asked of them late is answered by these.
   const latest = useRef(state);
-  latest.current = state;
+  const change = useCallback((next: (current: TabsState) => TabsState) => {
+    latest.current = next(latest.current);
+    setState(latest.current);
+  }, []);
+
+  useEffect(() => saveTabs(state), [state]);
 
   const active =
     state.tabs.find((tab) => tab.id === state.activeId) ?? state.tabs[0];
   const path = pathOf(active);
 
-  // The active tab's page when the two last agreed, to tell which one moved.
-  const synced = useRef(path);
+  // Replaced, as tab history lives in the tabs, not the window's.
   useEffect(() => {
-    const at = location.pathname + location.search;
-    if (at === path) {
-      synced.current = path;
-    } else if (path !== synced.current) {
-      // The tabs moved: a tab was switched to, stepped, opened or closed.
-      // Replaced, as tab history lives in the tabs, not the window's.
-      synced.current = path;
-      navigate(path, { replace: true });
-    } else if (at !== '/' && !isPage(at)) {
-      navigate(path, { replace: true });
-    } else if (
-      (location.state as { replaceEntry?: boolean } | null)?.replaceEntry
-    ) {
-      // The page changed its own address (a session starting or ending):
-      // the tab's current entry becomes the new one, adding no history.
-      setState((current) => ({
+    window.history.replaceState(null, '', addressOf(path));
+  }, [path]);
+
+  /** Opens a page, in the active tab or the one it belongs in (see `follow`). */
+  const go = useCallback(
+    (to: string) => change((current) => follow(current, to)),
+    [change],
+  );
+
+  // The page showing, for it to change its own tab by, now or later. Its
+  // address may change under it, as its session starts: it is the same page.
+  const { id: tabId, index: at, reloads = 0 } = active;
+  const page = pagePath(path);
+  const place = useMemo<PagePlace>(() => {
+    const own: Place = { tabId, at, reloads, page };
+    /** Its tab, while the page is the one the tab is on. */
+    const ownTab = () => {
+      const tab = tabOf(latest.current, own);
+      return tab?.index === at ? tab : undefined;
+    };
+    return {
+      open: () => tabOf(latest.current, own) !== undefined,
+      showing: () =>
+        ownTab() !== undefined && latest.current.activeId === tabId,
+      inView: () => {
+        const tab = tabOf(latest.current, own);
+        return (
+          tab !== undefined &&
+          latest.current.activeId === tabId &&
+          pagePath(pathOf(tab)) === page
+        );
+      },
+      point: (to) => {
+        const its = tabOf(latest.current, own);
+        if (pagePath(to) !== page || !its) return false;
+        const pointed = entryOf(its, page);
+        change((current) => ({
+          ...current,
+          tabs: current.tabs.map((tab) =>
+            tab.id === tabId
+              ? {
+                  ...tab,
+                  entries: tab.entries.map((entry, index) =>
+                    index === pointed ? to : entry,
+                  ),
+                }
+              : tab,
+          ),
+        }));
+        return true;
+      },
+      go: (to, values) => {
+        if (!ownTab()) return;
+        if (values) {
+          clearTabPage(tabId, pagePath(to));
+          seedTab(tabId, pagePath(to), values);
+        }
+        change((current) => follow(current, to, tabId));
+      },
+    };
+  }, [tabId, at, reloads, page, change]);
+
+  /** Moves back (-1) or forward (1) through the active tab's history. */
+  const step = useCallback(
+    (delta: number) => {
+      change((current) => ({
         ...current,
         tabs: current.tabs.map((tab) =>
           tab.id === current.activeId
             ? {
                 ...tab,
-                entries: tab.entries.map((entry, index) =>
-                  index === tab.index ? at : entry,
+                index: Math.min(
+                  Math.max(tab.index + delta, 0),
+                  tab.entries.length - 1,
                 ),
               }
             : tab,
         ),
       }));
-    } else {
-      // The location moved: a link or `go`.
-      setState((current) => follow(current, at));
-    }
-  }, [location.pathname, location.search, location.state, path, navigate]);
-
-  /** Opens a page, in the active tab or the one it belongs in (see `follow`). */
-  const go = useCallback((to: string) => navigate(to), [navigate]);
-
-  /** Moves back (-1) or forward (1) through the active tab's history. */
-  const step = useCallback((delta: number) => {
-    setState((current) => ({
-      ...current,
-      tabs: current.tabs.map((tab) =>
-        tab.id === current.activeId
-          ? {
-              ...tab,
-              index: Math.min(
-                Math.max(tab.index + delta, 0),
-                tab.entries.length - 1,
-              ),
-            }
-          : tab,
-      ),
-    }));
-  }, []);
+    },
+    [change],
+  );
 
   /**
    * Adds a tab after all the others, or just after the tab `afterId`.
@@ -349,9 +429,9 @@ export function useTabs() {
    */
   const open = useCallback(
     (to: string, background = false, afterId?: string) => {
-      setState((current) => openIn(current, to, background, afterId));
+      change((current) => openIn(current, to, background, afterId));
     },
-    [],
+    [change],
   );
 
   /**
@@ -372,7 +452,7 @@ export function useTabs() {
       if (!isPage(to)) return;
       const held = holding ? tabHoldingAt(latest.current, to, values) : null;
       if (held) {
-        setState((current) => ({ ...current, activeId: held }));
+        change((current) => ({ ...current, activeId: held }));
         return;
       }
       const reuse = emptyTabAt(latest.current, to);
@@ -381,7 +461,7 @@ export function useTabs() {
         // page may be the one showing.
         clearTabPage(reuse, pagePath(to));
         seedTab(reuse, pagePath(to), values);
-        setState((current) => ({
+        change((current) => ({
           ...current,
           tabs: current.tabs.map((tab) =>
             tab.id === reuse
@@ -394,13 +474,13 @@ export function useTabs() {
       }
       const tab = createTab(to);
       seedTab(tab.id, pagePath(to), values);
-      setState((current) => ({
+      change((current) => ({
         ...current,
         tabs: insertAfter(current.tabs, tab),
         activeId: tab.id,
       }));
     },
-    [],
+    [change],
   );
 
   /**
@@ -408,118 +488,151 @@ export function useTabs() {
    * emptyTabAt) is shown, else it opens as `open` does. "New tab" and ⌘T
    * always add one.
    */
-  const openTool = useCallback((to: string, background = false) => {
-    setState((current) => {
-      const reuse = emptyTabAt(current, to);
-      if (!reuse) return openIn(current, to, background);
-      return background ? current : { ...current, activeId: reuse };
-    });
-  }, []);
+  const openTool = useCallback(
+    (to: string, background = false) => {
+      change((current) => {
+        const reuse = emptyTabAt(current, to);
+        if (!reuse) return openIn(current, to, background);
+        return background ? current : { ...current, activeId: reuse };
+      });
+    },
+    [change],
+  );
 
   /** A copy of the tab, history and all, opened and shown just after it. */
-  const duplicate = useCallback((id: string) => {
-    setState((current) => {
-      const source = current.tabs.find((tab) => tab.id === id);
-      if (!source || source.id === homeId) return current;
-      const copy: Tab = {
-        id: crypto.randomUUID(),
-        entries: source.entries,
-        index: source.index,
-      };
-      return {
-        ...current,
-        tabs: insertAfter(current.tabs, copy, id),
-        activeId: copy.id,
-      };
-    });
-  }, []);
+  const duplicate = useCallback(
+    (id: string) => {
+      change((current) => {
+        const source = current.tabs.find((tab) => tab.id === id);
+        if (!source || source.id === homeId) return current;
+        const copy: Tab = {
+          id: crypto.randomUUID(),
+          entries: source.entries,
+          index: source.index,
+        };
+        return {
+          ...current,
+          tabs: insertAfter(current.tabs, copy, id),
+          activeId: copy.id,
+        };
+      });
+    },
+    [change],
+  );
 
   /**
    * Reloads the tab's page, as a browser's reload does: what it held in
    * memory goes, and it starts afresh, unless it was showing a saved
    * session, which is filled in again from History (see useRestoredSession).
    */
-  const reload = useCallback((id: string) => {
-    clearTabState(id);
-    setState((current) => ({
-      ...current,
-      tabs: current.tabs.map((tab) =>
-        tab.id === id ? { ...tab, reloads: (tab.reloads ?? 0) + 1 } : tab,
-      ),
-    }));
-  }, []);
+  const reload = useCallback(
+    (id: string) => {
+      clearTabState(id);
+      change((current) => ({
+        ...current,
+        tabs: current.tabs.map((tab) =>
+          tab.id === id ? { ...tab, reloads: (tab.reloads ?? 0) + 1 } : tab,
+        ),
+      }));
+    },
+    [change],
+  );
 
   /**
    * Pinning moves a tab to the end of the pinned ones; unpinning moves it to
    * just after them. Home is always pinned.
    */
-  const togglePin = useCallback((id: string) => {
-    setState((current) => {
-      const tab = current.tabs.find((other) => other.id === id);
-      if (!tab || tab.id === homeId) return current;
-      const rest = current.tabs.filter((other) => other.id !== id);
-      const moved = { ...tab, pinned: !tab.pinned };
-      const at = pinnedCount(rest);
-      return {
-        ...current,
-        tabs: [...rest.slice(0, at), moved, ...rest.slice(at)],
-      };
-    });
-  }, []);
+  const togglePin = useCallback(
+    (id: string) => {
+      change((current) => {
+        const tab = current.tabs.find((other) => other.id === id);
+        if (!tab || tab.id === homeId) return current;
+        const rest = current.tabs.filter((other) => other.id !== id);
+        const moved = { ...tab, pinned: !tab.pinned };
+        const at = pinnedCount(rest);
+        return {
+          ...current,
+          tabs: [...rest.slice(0, at), moved, ...rest.slice(at)],
+        };
+      });
+    },
+    [change],
+  );
 
   /**
    * Moves a tab to the place `to` in the strip. Home stays first, other
    * pinned tabs stay among the pinned ones, and the rest stay after them.
    */
-  const move = useCallback((id: string, to: number) => {
-    setState((current) => {
-      const tab = current.tabs.find((other) => other.id === id);
-      if (!tab || tab.id === homeId) return current;
-      const rest = current.tabs.filter((other) => other.id !== id);
-      const pinned = pinnedCount(rest);
-      const [lowest, highest] = isPinned(tab)
-        ? [1, pinned]
-        : [pinned, rest.length];
-      const at = Math.max(Math.min(to, highest), lowest);
-      return {
-        ...current,
-        tabs: [...rest.slice(0, at), tab, ...rest.slice(at)],
-      };
-    });
-  }, []);
+  const move = useCallback(
+    (id: string, to: number) => {
+      change((current) => {
+        const tab = current.tabs.find((other) => other.id === id);
+        if (!tab || tab.id === homeId) return current;
+        const rest = current.tabs.filter((other) => other.id !== id);
+        const pinned = pinnedCount(rest);
+        const [lowest, highest] = isPinned(tab)
+          ? [1, pinned]
+          : [pinned, rest.length];
+        const at = Math.max(Math.min(to, highest), lowest);
+        return {
+          ...current,
+          tabs: [...rest.slice(0, at), tab, ...rest.slice(at)],
+        };
+      });
+    },
+    [change],
+  );
 
   /** Closes every tab but this one and the pinned ones, and shows this one. */
-  const closeOthers = useCallback((id: string) => {
-    setState((current) =>
-      closeTabs(current, (tab) => tab.id !== id && !isPinned(tab), id),
-    );
-  }, []);
+  const closeOthers = useCallback(
+    (id: string) => {
+      change((current) =>
+        // The tab may have gone while its menu was open.
+        current.tabs.some((tab) => tab.id === id)
+          ? closeTabs(current, (tab) => tab.id !== id && !isPinned(tab), id)
+          : current,
+      );
+    },
+    [change],
+  );
 
   /** Closes the unpinned tabs to the right of this one. */
-  const closeToRight = useCallback((id: string) => {
-    setState((current) => {
-      const at = current.tabs.findIndex((tab) => tab.id === id);
-      const right = new Set(current.tabs.slice(at + 1).map((tab) => tab.id));
-      return closeTabs(
-        current,
-        (tab) => right.has(tab.id) && !isPinned(tab),
-        id,
-      );
-    });
-  }, []);
+  const closeToRight = useCallback(
+    (id: string) => {
+      change((current) => {
+        const at = current.tabs.findIndex((tab) => tab.id === id);
+        if (at < 0) return current;
+        const right = new Set(current.tabs.slice(at + 1).map((tab) => tab.id));
+        return closeTabs(
+          current,
+          (tab) => right.has(tab.id) && !isPinned(tab),
+          id,
+        );
+      });
+    },
+    [change],
+  );
 
   const select = useCallback(
-    (id: string) => setState((current) => ({ ...current, activeId: id })),
-    [],
+    (id: string) =>
+      change((current) =>
+        current.tabs.some((tab) => tab.id === id)
+          ? { ...current, activeId: id }
+          : current,
+      ),
+    [change],
   );
 
   /**
    * Closing the active tab shows its right-hand neighbour, else the left one,
    * which is at worst the pinned Home tab. That tab cannot be closed.
    */
-  const close = useCallback((id: string) => {
-    setState((current) => closeTabs(current, (tab) => tab.id === id));
-  }, []);
+  const close = useCallback(
+    (id: string) => {
+      change((current) => closeTabs(current, (tab) => tab.id === id));
+    },
+    [change],
+  );
 
   /**
    * Brings back the most recently closed tab, history and all, where it was,
@@ -527,7 +640,7 @@ export function useTabs() {
    * them.
    */
   const reopen = useCallback(() => {
-    setState((current) => {
+    change((current) => {
       const last = current.closed[current.closed.length - 1];
       if (!last) return current;
       // A new id, so it is a new tab to the tab bar and its page starts afresh.
@@ -543,11 +656,14 @@ export function useTabs() {
         closed: current.closed.slice(0, -1),
       };
     });
-  }, []);
+  }, [change]);
 
   return {
     tabs: state.tabs,
     activeId: active.id,
+    /** The page of the active tab. */
+    path,
+    place,
     go,
     step,
     open,

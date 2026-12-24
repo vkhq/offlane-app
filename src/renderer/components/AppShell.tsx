@@ -1,5 +1,12 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import {
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { Route, Routes, useParams } from 'react-router-dom';
 
 import { basename } from '../app/basename';
 import {
@@ -10,7 +17,7 @@ import {
 } from '../sessions';
 import { FreshPage } from '../freshPage';
 import { watchFocus } from '../toolkit/spaceKey';
-import { OpenSeededContext, TabProvider } from '../tabState';
+import { OpenSeededContext, PlaceContext, TabProvider } from '../tabState';
 import { pageOf, preloadPages, tools } from '../tools';
 import { HistoryPage } from './HistoryPage';
 import { RecipesRoute } from '../recipes/route';
@@ -60,7 +67,7 @@ import {
   isPinned,
   pathOf,
   singlePages,
-  useTabs,
+  type useTabs,
 } from './tabs';
 
 type Shortcuts = Record<
@@ -126,7 +133,7 @@ function useShortcuts(shortcuts: Shortcuts) {
 /**
  * Cmd+Click on an in-app link opens its page in a new background tab, as in a
  * browser, and a link to Settings opens its modal. Any other plain click is
- * the link's own, and the tabs follow the router.
+ * the link's own, and changes the tabs (see TabsRouter).
  */
 function useLinkClicks(open: (path: string, background: boolean) => void) {
   useEffect(() => {
@@ -204,6 +211,14 @@ function tabMenu(tabs: Tab[], id: string): MenuLine[] {
   ];
 }
 
+/** Shows Home in place of a page that isn't there, unless the person has
+ *  gone to another tab by then. */
+function GoHome() {
+  const place = useContext(PlaceContext);
+  useEffect(() => place.go('/'), [place]);
+  return null;
+}
+
 /**
  * A tool's page, at `/<tool id>`. Each tool's page is loaded the first time
  * it is opened; until then the page area stays blank.
@@ -231,7 +246,7 @@ function ToolRoute() {
       // Still looking: wait, rather than send the page away too soon.
       if (!found && external.scanning) return null;
       // Without the program the tool doesn't exist here: off to Home.
-      if (!found) return <Navigate to="/" replace />;
+      if (!found) return <GoHome />;
       return <ExternalGate tool={tool} found={found} />;
     }
   }
@@ -283,7 +298,8 @@ function useToolkitSplash() {
   };
 }
 
-export function AppShell() {
+/** The window: the sidebar, the tab bar and the active tab's page. */
+export function AppShell({ tabbed }: { tabbed: ReturnType<typeof useTabs> }) {
   // The rail starts shown; Cmd+\ or the tab bar's toggle hides it. Its
   // floating tool panel starts hidden, and hovering or clicking a tool group
   // in the rail shows it.
@@ -293,6 +309,7 @@ export function AppShell() {
   const {
     tabs,
     activeId,
+    place,
     go,
     step,
     open,
@@ -307,7 +324,7 @@ export function AppShell() {
     move,
     closeOthers: closeOthersNow,
     closeToRight: closeToRightNow,
-  } = useTabs();
+  } = tabbed;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const sessionList = useSessions();
   const splash = useToolkitSplash();
@@ -377,6 +394,21 @@ export function AppShell() {
       else open(url);
     },
     [sessionList, tabs, select, open],
+  );
+  // What a page opens in another tab, it opens only while it is the page
+  // showing: an answer that comes once the person has gone elsewhere never
+  // takes them away from there.
+  const openSeededHere = useCallback<typeof openSeeded>(
+    (...given) => {
+      if (place.showing()) openSeeded(...given);
+    },
+    [place, openSeeded],
+  );
+  const openSessionHere = useCallback(
+    (id: string) => {
+      if (place.showing()) openSession(id);
+    },
+    [place, openSession],
   );
   // Tool pages load on first use; this fetches them while the app is idle.
   useEffect(preloadPages, []);
@@ -584,24 +616,29 @@ export function AppShell() {
             className="flex min-h-0 min-w-0 flex-1"
           >
             <TabProvider id={active.id}>
-              <OpenSessionContext value={openSession}>
-                <OpenSeededContext value={openSeeded}>
-                  <PageBoundary
-                    path={pathOf(active)}
-                    onReload={() => reload(active.id)}
-                  >
-                    <Routes location={pathOf(active)}>
-                      <Route path="/" element={<HomePage />} />
-                      <Route path="/today" element={<TodayPage />} />
-                      <Route path="/history" element={<HistoryPage />} />
-                      <Route path="/recordings" element={<RecordingsPage />} />
-                      <Route path="/recipes" element={<RecipesRoute />} />
-                      <Route path="/:toolId" element={<ToolRoute />} />
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </PageBoundary>
-                </OpenSeededContext>
-              </OpenSessionContext>
+              <PlaceContext value={place}>
+                <OpenSessionContext value={openSessionHere}>
+                  <OpenSeededContext value={openSeededHere}>
+                    <PageBoundary
+                      path={pathOf(active)}
+                      onReload={() => reload(active.id)}
+                    >
+                      <Routes>
+                        <Route path="/" element={<HomePage />} />
+                        <Route path="/today" element={<TodayPage />} />
+                        <Route path="/history" element={<HistoryPage />} />
+                        <Route
+                          path="/recordings"
+                          element={<RecordingsPage />}
+                        />
+                        <Route path="/recipes" element={<RecipesRoute />} />
+                        <Route path="/:toolId" element={<ToolRoute />} />
+                        <Route path="*" element={<GoHome />} />
+                      </Routes>
+                    </PageBoundary>
+                  </OpenSeededContext>
+                </OpenSessionContext>
+              </PlaceContext>
             </TabProvider>
           </div>
         </div>

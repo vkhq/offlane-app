@@ -1,14 +1,14 @@
-import { BrowserRouter } from 'react-router-dom';
-
 import { AppShell } from '../components/AppShell';
-import { basename } from './basename';
+import { TabsRouter } from '../components/TabsRouter';
+import { useTabs } from '../components/tabs';
 
-// The router's location is the page showing; the tabs follow it, each keeping
-// the pages it has visited (see `useTabs`).
+// The tabs say which page is showing, each keeping the pages it has visited;
+// the router and the window's address follow them (see `useTabs`).
 export function App() {
+  const tabbed = useTabs();
   return (
-    <BrowserRouter basename={basename}>
-      <AppShell />
-    </BrowserRouter>
+    <TabsRouter path={tabbed.path} go={tabbed.go}>
+      <AppShell tabbed={tabbed} />
+    </TabsRouter>
   );
 }

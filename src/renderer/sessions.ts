@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import type {
   FilePreview,
@@ -18,6 +18,7 @@ import type {
 } from 'offlane-core/shared/types';
 import {
   PageDrawnContext,
+  PlaceContext,
   TabContext,
   clearTabPage,
   onTabStateChange,
@@ -77,9 +78,9 @@ const urlSession = (search: string) =>
 
 /**
  * Sessions a page has just put in its address, or taken out (null), by tab
- * and path, until the address catches up: the router applies a navigation
- * in a later render (a transition), and until then the page and its address
- * disagree only because the address is behind.
+ * and path, until the address catches up: a page can be drawn once more
+ * before the tabs are, and until then the page and its address disagree
+ * only because the address is behind.
  */
 const pointing = new Map<string, string | null>();
 
@@ -96,7 +97,7 @@ const pointing = new Map<string, string | null>();
 export function useSessionRoute() {
   const tabId = useContext(TabContext);
   const { pathname, search } = useLocation();
-  const navigate = useNavigate();
+  const place = useContext(PlaceContext);
   const wanted = urlSession(search);
   const held =
     (readTabValue(tabId, pathname, 'session') as string | null) ?? null;
@@ -126,20 +127,20 @@ export function useSessionRoute() {
           setLoaded((count) => count + 1);
         } else {
           // Removed from History since: the page starts afresh.
-          navigate(pathname, { replace: true, state: { replaceEntry: true } });
+          place.point(pathname);
         }
       })
       .catch((error: unknown) => {
         console.error('[sessions] restore failed:', error);
         if (live) {
           clearTabPage(tabId, pathname);
-          navigate(pathname, { replace: true, state: { replaceEntry: true } });
+          place.point(pathname);
         }
       });
     return () => {
       live = false;
     };
-  }, [settled, wanted, tabId, pathname, navigate]);
+  }, [settled, wanted, tabId, pathname, place]);
 
   return settled;
 }
@@ -319,24 +320,27 @@ export type SessionState = SessionStatus | 'partial';
 
 /**
  * Puts session `next` in the tab's page's address, or takes it out, in
- * place of the tab's current entry. The tab's store learns it at once too,
- * so the address and the page agree before the page's own effects run (see
- * useSessionRoute).
+ * place of the page's own entry in its tab, showing or not. The tab's store
+ * learns it at once too, so the address and the page agree before the
+ * page's own effects run (see useSessionRoute). False when the page is gone
+ * from its tab, or the tab closed: then nothing is changed or kept.
  */
 function usePoint() {
   const tabId = useContext(TabContext);
   const { pathname } = useLocation();
-  const navigate = useNavigate();
+  const place = useContext(PlaceContext);
   return useCallback(
     (next: string | null) => {
+      const to = next ? `${pathname}?${sessionParam}=${next}` : pathname;
+      if (!place.point(to)) return false;
       writeTabValue(tabId, pathname, 'session', next);
-      pointing.set(`${tabId}${pathname}`, next);
-      navigate(next ? `${pathname}?${sessionParam}=${next}` : pathname, {
-        replace: true,
-        state: { replaceEntry: true },
-      });
+      // Only a page in view can be drawn before its address catches up.
+      const key = `${tabId}${pathname}`;
+      if (place.inView()) pointing.set(key, next);
+      else pointing.delete(key);
+      return true;
     },
-    [tabId, pathname, navigate],
+    [tabId, pathname, place],
   );
 }
 
@@ -361,6 +365,7 @@ export function useSession(
   const { pathname } = useLocation();
   const [id, setId] = useTabState<string | null>('session', null);
   const pointAt = usePoint();
+  const place = useContext(PlaceContext);
   const latest = useRef({ id, label });
   latest.current = { id, label };
   const timer = useRef<number>(undefined);
@@ -369,8 +374,7 @@ export function useSession(
   /** Makes `next` the page's session, or none, in its address too. */
   const point = useCallback(
     (next: string | null) => {
-      setId(next);
-      pointAt(next);
+      if (pointAt(next)) setId(next);
     },
     [setId, pointAt],
   );
@@ -420,23 +424,42 @@ export function useSession(
     timer.current = window.setTimeout(() => void save(), settle);
   }, [watch, save]);
 
+  // A session started by an answer this page asked for before its tab was
+  // switched away from and back: the page drawn since takes it on.
+  useEffect(() => {
+    const held =
+      (readTabValue(tabId, pathname, 'session') as string | null) ?? null;
+    if (held === id) return;
+    setId(held);
+    if (!held) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save(), settle);
+  });
+
   /** Starts the session, if it hasn't started, and saves it. */
   const record = useCallback(() => {
     // Something asked before the page started over, answered since: the page
     // there now has a session of its own.
-    if (drawn.over) return;
-    if (!latest.current.id) point(crypto.randomUUID());
+    if (drawn.over || !place.open()) return;
+    // What the tab holds, rather than what this page last drew: its tab may
+    // have been left and come back to since, and have a session already.
+    const held = readTabValue(tabId, pathname, 'session');
+    // The tab has gone on to another session at this address.
+    if (latest.current.id && held !== latest.current.id) return;
+    if (!held) point(crypto.randomUUID());
     // The new id, and the action's own state, are saved once they settle.
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void save(), settle);
-  }, [drawn, point, save]);
+  }, [drawn, place, tabId, pathname, point, save]);
 
   /** Ends the session; the page's next action starts another. */
   const reset = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
-    if (latest.current.id) point(null);
-  }, [point]);
+    // Only its own: the tab may have gone on to another since.
+    const own = latest.current.id;
+    if (own && readTabValue(tabId, pathname, 'session') === own) point(null);
+  }, [tabId, pathname, point]);
 
   return { record, reset };
 }

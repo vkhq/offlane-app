@@ -35,7 +35,7 @@ require.extensions['.css'] = (module) => void (module.exports = {});
 
 /** A bridge to main that says nothing: what listens is let go of when
  *  asked, and what asks waits. `given` answers in its place, by name. */
-function quiet(given: Record<string, unknown> = {}, name = ''): unknown {
+export function quiet(given: Record<string, unknown> = {}, name = ''): unknown {
   return new Proxy(() => {}, {
     get: (_, key) => {
       if (typeof key !== 'string' || key === 'then') return undefined;
