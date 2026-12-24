@@ -1207,6 +1207,13 @@ export function LauncherApp() {
     holding: holding !== null,
   });
 
+  /** Lists the results again after one was asked to go to the Trash. Not
+   *  if the panel hid while it went: main has forgotten the rows it handed
+   *  over, and the next show searches afresh. */
+  const listAgain = () => {
+    if (panelShown.current) setSearchAgain((count) => count + 1);
+  };
+
   /** What comes of something done: a view, or a note of it. */
   const settle = (result: RunResult) => {
     setConfirming(null);
@@ -1506,9 +1513,7 @@ export function LauncherApp() {
             inputRef.current?.focus();
         } else settle(result);
         // A result moved to the Trash goes from the list at once.
-        if (listsResultsAgain(item, chosen, result)) {
-          setSearchAgain((count) => count + 1);
-        }
+        if (listsResultsAgain(item, chosen, result)) listAgain();
       })
       .catch((error) => {
         console.error('[launcher] run failed:', error);
@@ -1518,7 +1523,7 @@ export function LauncherApp() {
         if (trashesResult(item, chosen)) {
           setNote(trashRefused(reason));
           // It may be gone already: then its row goes too.
-          setSearchAgain((count) => count + 1);
+          listAgain();
         } else setToast(reason);
         inputRef.current?.focus();
       });

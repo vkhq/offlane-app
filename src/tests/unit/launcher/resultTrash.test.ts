@@ -77,11 +77,18 @@ describe('a result asked to go to the Trash from the launcher', () => {
     const [answered, refused] = run.split('.catch((error) =>');
     assert.match(
       answered,
-      /if \(listsResultsAgain\(item, chosen, result\)\) \{\s*setSearchAgain\(/,
+      /if \(listsResultsAgain\(item, chosen, result\)\) listAgain\(\);/,
     );
     assert.match(
       refused,
-      /if \(trashesResult\(item, chosen\)\) \{\s*setNote\(trashRefused\(reason\)\);[^}]*setSearchAgain\(/,
+      /if \(trashesResult\(item, chosen\)\) \{\s*setNote\(trashRefused\(reason\)\);[^}]*listAgain\(\);/,
     );
+    // Not for a panel that hid while the file went: main has forgotten its
+    // rows, and it searches afresh as it shows.
+    assert.match(
+      app,
+      /const listAgain = \(\) => \{\s*if \(panelShown\.current\) setSearchAgain\(/,
+    );
+    assert.doesNotMatch(run, /setSearchAgain\(/);
   });
 });
