@@ -13,6 +13,7 @@ import {
   Results,
   copyResult,
   downloadFile,
+  downloadNote,
   formatBytes,
   revealLabel,
   type StepInput,
@@ -304,7 +305,10 @@ function DownloadCard({
       <AudioPlayer
         file={downloadFile(job.id)}
         title={title}
-        details={detailsOf(job)}
+        // Its note after what it is, as every tool's finished sound has it.
+        details={[detailsOf(job), downloadNote(job)]
+          .filter(Boolean)
+          .join(' · ')}
         next={next}
         onMenu={() => void openMenu(() => {})}
         result={result}
@@ -321,6 +325,7 @@ function DownloadCard({
       title={title}
       hint={name ?? job.title}
       details={done ? detailsOf(job) : describe(job)}
+      note={downloadNote(job)}
       failed={job.status === 'failed'}
       progress={running ? (job.progress?.percent ?? null) : undefined}
       play={

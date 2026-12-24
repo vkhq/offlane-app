@@ -106,6 +106,7 @@ export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';
 export { ProgressBar } from '../renderer/components/ProgressBar';
 export { useTabState } from '../renderer/tabState';
 export {
+  downloadNote,
   formatBytes,
   isDownloadGone,
   noteDownloads,

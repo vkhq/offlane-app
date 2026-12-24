@@ -58,6 +58,17 @@ export function formatBytes(bytes: number) {
 }
 
 /**
+ * What the core noted of a finished download ("Saved as 3 files, …"), or
+ * undefined for none. The core's types don't name it yet, and an older core
+ * never sends it, so it is taken only where it is text.
+ */
+export function downloadNote(job: Job): string | undefined {
+  if (job.status !== 'completed') return undefined;
+  const { note } = job as { note?: unknown };
+  return typeof note === 'string' ? note.trim() || undefined : undefined;
+}
+
+/**
  * Takes in downloads just started, as the queue handed them back, so the list
  * knows them before their first event: until then a page would take them
  * for gone (see above).
