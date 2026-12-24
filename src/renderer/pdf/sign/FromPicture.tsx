@@ -249,9 +249,11 @@ export function FromPicture({
 
   return (
     <div className="flex flex-col gap-2">
+      {/* Its one row is the box's own height, so a tall picture is made
+          smaller to fit it, not cut off. */}
       <div
         {...drops}
-        className={`grid h-44 place-items-center overflow-hidden rounded-xl bg-[conic-gradient(var(--color-field)_25%,var(--color-paper)_0_50%,var(--color-field)_0_75%,var(--color-paper)_0)] bg-size-[16px_16px] p-3 ring-1 ${
+        className={`grid h-44 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-[conic-gradient(var(--color-field)_25%,var(--color-paper)_0_50%,var(--color-field)_0_75%,var(--color-paper)_0)] bg-size-[16px_16px] p-3 ring-1 ${
           over ? 'ring-brand' : 'ring-line'
         }`}
       >

@@ -39,7 +39,9 @@ export function GifPreview({ toolId, media, values }: ToolPreviewProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl bg-black">
+      {/* Its one row is the box's own height, never the GIF's: the canvas is
+          held to the row, and a taller one would be cut off. */}
+      <div className="relative grid aspect-video grid-rows-1 place-items-center overflow-hidden rounded-2xl bg-black">
         {/* At the GIF's own size (smaller only if it doesn't fit), so it
             looks as sharp, and as large, as it will. */}
         <canvas
