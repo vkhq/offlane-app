@@ -1,0 +1,202 @@
+8ecb74a825641b55750ffae57a87df71cb310935
+== Checks: failure (https://github.com/vkhq/offlane-app/actions/runs/50380437460)
+checks	Unit tests	2026-12-18T20:28:33.9808980Z ✔ a tool the app doesn’t have (9.812542ms)
+checks	Unit tests	2026-12-18T20:28:33.9809230Z ▶ what the file holds
+checks	Unit tests	2026-12-18T20:28:33.9809530Z   ✔ a signed build gets the real property, as prod (1.538042ms)
+checks	Unit tests	2026-12-18T20:28:33.9809970Z   ✔ an unsigned build gets the development property, as dev (0.37175ms)
+checks	Unit tests	2026-12-18T20:28:33.9810320Z   ✔ no values, no file (0.267459ms)
+checks	Unit tests	2026-12-18T20:28:33.9812380Z   ✔ a signed build never takes the development property (0.231542ms)
+checks	Unit tests	2026-12-18T20:28:33.9812830Z   ✔ an unsigned build never takes the real property (0.252834ms)
+checks	Unit tests	2026-12-18T20:28:33.9813280Z   ✔ a pasted value’s spaces and line end are dropped (0.175459ms)
+checks	Unit tests	2026-12-18T20:28:33.9814100Z ✔ what the file holds (4.36775ms)
+checks	Unit tests	2026-12-18T20:28:33.9815540Z ▶ what is refused
+checks	Unit tests	2026-12-18T20:28:33.9818320Z   ✔ a measurement id not shaped G-…, without repeating it (1.598667ms)
+checks	Unit tests	2026-12-18T20:28:33.9820800Z   ✔ an API secret that couldn’t be one, without repeating it (0.314666ms)
+checks	Unit tests	2026-12-18T20:28:33.9822240Z   ✔ half a pair, naming the variable that is missing (0.174417ms)
+checks	Unit tests	2026-12-18T20:28:33.9823130Z ✔ what is refused (2.5145ms)
+checks	Unit tests	2026-12-18T20:28:33.9824270Z ▶ writing the file
+checks	Unit tests	2026-12-18T20:28:33.9825660Z   ✔ with values: valid JSON of the agreed shape, at build/usage.json (2.503916ms)
+checks	Unit tests	2026-12-18T20:28:33.9826930Z   ✔ with none: nothing is written, not even the folder (0.513167ms)
+checks	Unit tests	2026-12-18T20:28:33.9828880Z   ✔ a file left by an earlier build goes when this one has none (1.005875ms)
+checks	Unit tests	2026-12-18T20:28:33.9830590Z   ✔ a refused value leaves no file, new or old (1.153125ms)
+checks	Unit tests	2026-12-18T20:28:33.9831050Z ✔ writing the file (5.56175ms)
+checks	Unit tests	2026-12-18T20:28:33.9831390Z ▶ the script, run as the workflow runs it
+checks	Unit tests	2026-12-18T20:28:33.9832400Z   ✔ writes the file and prints neither value (68.55925ms)
+checks	Unit tests	2026-12-18T20:28:33.9833820Z   ✔ with no values it writes nothing and still succeeds (70.44525ms)
+checks	Unit tests	2026-12-18T20:28:33.9835750Z   ✔ a bad measurement id stops the build, unprinted, with no file (44.743375ms)
+checks	Unit tests	2026-12-18T20:28:33.9838150Z ✔ the script, run as the workflow runs it (184.024875ms)
+checks	Unit tests	2026-12-18T20:28:33.9839010Z ▶ packaging
+checks	Unit tests	2026-12-18T20:28:33.9839770Z   ✔ the entry is there only when the file is (0.241667ms)
+checks	Unit tests	2026-12-18T20:28:33.9841010Z   ✔ Forge looks where the script writes, and packages what it finds (0.363667ms)
+checks	Unit tests	2026-12-18T20:28:33.9842380Z   ✔ the file never reaches the repository (13.539208ms)
+checks	Unit tests	2026-12-18T20:28:33.9901350Z   ✔ the workflow hands the values over in the environment only (1.08325ms)
+checks	Unit tests	2026-12-18T20:28:33.9902110Z ✔ packaging (15.468042ms)
+checks	Unit tests	2026-12-18T20:28:33.9902750Z ▶ whether the question is put
+checks	Unit tests	2026-12-18T20:28:33.9903150Z   ✔ to someone who has not answered, in a build that can share (0.471458ms)
+checks	Unit tests	2026-12-18T20:28:33.9903600Z   ✔ never before main has said how sharing stands (0.104708ms)
+checks	Unit tests	2026-12-18T20:28:33.9927700Z   ✔ never again once answered, either way (0.114584ms)
+checks	Unit tests	2026-12-18T20:28:33.9928330Z   ✔ never in a build with nowhere to send to, such as a test run (0.143459ms)
+checks	Unit tests	2026-12-18T20:28:33.9928830Z ✔ whether the question is put (1.8095ms)
+checks	Unit tests	2026-12-18T20:28:33.9929090Z ▶ where the question is put
+checks	Unit tests	2026-12-18T20:28:33.9929340Z   ✔ unknown: none (0.235875ms)
+checks	Unit tests	2026-12-18T20:28:33.9929580Z   ✔ toolkits: none (0.044791ms)
+checks	Unit tests	2026-12-18T20:28:33.9929800Z   ✔ step: step (0.037834ms)
+checks	Unit tests	2026-12-18T20:28:33.9930010Z   ✔ home: home (0.284334ms)
+checks	Unit tests	2026-12-18T20:28:33.9930340Z   ✔ a new install is asked after its toolkits, not on Home (0.828917ms)
+checks	Unit tests	2026-12-18T20:28:33.9930750Z   ✔ an install set up before is asked on Home (0.465709ms)
+checks	Unit tests	2026-12-18T20:28:33.9931110Z ✔ where the question is put (2.33025ms)
+checks	Unit tests	2026-12-18T20:28:33.9938830Z ▶ answering the question
+checks	Unit tests	2026-12-18T20:28:33.9939780Z   ✔ Not Now marks it answered and leaves sharing off (1.018083ms)
+checks	Unit tests	2026-12-18T20:28:33.9940260Z   ✔ Share Usage Data turns sharing on and marks it answered (0.181875ms)
+checks	Unit tests	2026-12-18T20:28:33.9941110Z   ✔ Share Usage Data marks it answered even if turning on alone does not (0.110833ms)
+checks	Unit tests	2026-12-18T20:28:33.9942300Z   ✔ it is shown once: a later launch does not ask again (0.07725ms)
+checks	Unit tests	2026-12-18T20:28:33.9942920Z   ✔ an answer that could not be kept changes nothing and is asked again (0.216458ms)
+checks	Unit tests	2026-12-18T20:28:33.9943360Z   ✔ the question itself reports nothing (0.127416ms)
+checks	Unit tests	2026-12-18T20:28:33.9943690Z ✔ answering the question (2.125583ms)
+checks	Unit tests	2026-12-18T20:28:33.9943920Z ▶ Recent Events
+checks	Unit tests	2026-12-18T20:28:33.9944240Z   ✔ are fetched only while the pane shows and sharing is on (1.2635ms)
+checks	Unit tests	2026-12-18T20:28:33.9944640Z   ✔ follow each sending while the pane shows (0.635125ms)
+checks	Unit tests	2026-12-18T20:28:33.9945010Z   ✔ switching off empties them at once (0.137042ms)
+checks	Unit tests	2026-12-18T20:28:33.9945380Z   ✔ a fetch answered after switching off is dropped (0.108166ms)
+checks	Unit tests	2026-12-18T20:28:33.9945760Z   ✔ switched off from elsewhere, they go too (0.095ms)
+checks	Unit tests	2026-12-18T20:28:33.9946110Z   ✔ are forgotten when the pane closes (0.065084ms)
+checks	Unit tests	2026-12-18T20:28:33.9946540Z   ✔ a switching off that failed leaves them out until fetched again (0.287084ms)
+checks	Unit tests	2026-12-18T20:28:33.9947100Z   ✔ none are shown while sharing is off, whatever was fetched (0.073167ms)
+checks	Unit tests	2026-12-18T20:28:33.9947450Z ✔ Recent Events (3.036708ms)
+checks	Unit tests	2026-12-18T20:28:33.9947650Z ▶ the words
+checks	Unit tests	2026-12-18T20:28:33.9947950Z   ✔ the question and the note say what is and is not sent (0.148875ms)
+checks	Unit tests	2026-12-18T20:28:33.9948320Z   ✔ an event is shown as it was sent (0.292125ms)
+checks	Unit tests	2026-12-18T20:28:33.9948600Z   ✔ when it was sent (27.775292ms)
+checks	Unit tests	2026-12-18T20:28:33.9948890Z   ✔ how many wait, and the empty list (0.204416ms)
+checks	Unit tests	2026-12-18T20:28:33.9949210Z ✔ the words (28.625334ms)
+checks	Unit tests	2026-12-18T20:28:33.9949470Z ▶ the screen a route is counted as
+checks	Unit tests	2026-12-18T20:28:33.9949850Z   ✔ Home, History and each tool have their own (1.655958ms)
+checks	Unit tests	2026-12-18T20:28:33.9950340Z   ✔ a tool’s page showing a session is counted as the tool alone (0.159959ms)
+checks	Unit tests	2026-12-18T20:28:33.9951380Z   ✔ Settings’ groups are the listed ones, or Settings itself (0.223958ms)
+checks	Unit tests	2026-12-18T20:28:33.9952530Z   ✔ an address is always one from the list, whatever the route (0.899542ms)
+checks	Unit tests	2026-12-18T20:28:33.9952950Z ✔ the screen a route is counted as (3.751792ms)
+checks	Unit tests	2026-12-18T20:28:33.9953180Z ▶ page views
+checks	Unit tests	2026-12-18T20:28:33.9953540Z   ✔ a screen is reported once when it shows, not again while it stays (0.659917ms)
+checks	Unit tests	2026-12-18T20:28:33.9954040Z   ✔ nothing is reported while the window is hidden (1.019167ms)
+checks	Unit tests	2026-12-18T20:28:33.9954450Z   ✔ a route that is no screen reports nothing (0.259167ms)
+checks	Unit tests	2026-12-18T20:28:33.9954740Z ✔ page views (2.21075ms)
+checks	Unit tests	2026-12-18T20:28:33.9955230Z ▶ a tool opened
+checks	Unit tests	2026-12-18T20:28:33.9955590Z   ✔ is reported with its id and where from (0.308667ms)
+checks	Unit tests	2026-12-18T20:28:33.9956480Z   ✔ Home, History, Settings and unknown routes are not tools (0.253334ms)
+checks	Unit tests	2026-12-18T20:28:33.9956950Z   ✔ only Home and the sidebar mark their links (0.206792ms)
+checks	Unit tests	2026-12-18T20:28:33.9957370Z   ✔ main’s word for how a page was asked for is one of two (0.1185ms)
+checks	Unit tests	2026-12-18T20:28:33.9957700Z ✔ a tool opened (1.208ms)
+checks	Unit tests	2026-12-18T20:28:33.9957900Z ▶ a setting changed
+checks	Unit tests	2026-12-18T20:28:33.9958210Z   ✔ a listed setting is reported with its listed value (0.401958ms)
+checks	Unit tests	2026-12-18T20:28:33.9958590Z   ✔ a setting off the list sends nothing (0.278667ms)
+checks	Unit tests	2026-12-18T20:28:33.9959070Z   ✔ a value that isn’t a listed choice is only “changed” (0.290834ms)
+checks	Unit tests	2026-12-18T20:28:33.9959510Z   ✔ every value reported is one the catalogue lists for it (0.228958ms)
+checks	Unit tests	2026-12-18T20:28:33.9960840Z ✔ a setting changed (1.549833ms)
+checks	Unit tests	2026-12-18T20:28:33.9961090Z ▶ reporting
+checks	Unit tests	2026-12-18T20:28:33.9961430Z   ✔ does nothing, and fails nothing, where there is no bridge (0.222209ms)
+checks	Unit tests	2026-12-18T20:28:33.9961890Z   ✔ a name or a value outside the catalogue doesn’t compile (0.294625ms)
+checks	Unit tests	2026-12-18T20:28:33.9962210Z ✔ reporting (0.594916ms)
+checks	Unit tests	2026-12-18T20:28:34.1325690Z ▶ a run’s words, of documents
+checks	Unit tests	2026-12-18T20:28:34.1451580Z   ✔ a document is counted as a file (0.616542ms)
+checks	Unit tests	2026-12-18T20:28:34.1553680Z   ✔ labels count documents with no word missing (0.498958ms)
+checks	Unit tests	2026-12-18T20:28:34.1655800Z ✔ a run’s words, of documents (2.234541ms)
+checks	Unit tests	2026-12-18T20:28:34.1759140Z ▶ a run’s words, with a warning
+checks	Unit tests	2026-12-18T20:28:34.1794990Z   ✔ runs with a warning never read as all well (0.292625ms)
+checks	Unit tests	2026-12-18T20:28:34.1798680Z   ✔ a run that failed beside them isn’t counted as done (0.099ms)
+checks	Unit tests	2026-12-18T20:28:34.1805230Z ✔ a run’s words, with a warning (0.608416ms)
+checks	Unit tests	2026-12-18T20:28:34.1806860Z ▶ a results link with a warning
+checks	Unit tests	2026-12-18T20:28:34.1807520Z   ✔ is drawn in the warning amber, not a success’s green (0.195541ms)
+checks	Unit tests	2026-12-18T20:28:34.1808870Z   ✔ so is one where some runs failed beside those done (0.11975ms)
+checks	Unit tests	2026-12-18T20:28:34.1809510Z   ✔ its pill is amber, with the warning icon (14.0585ms)
+checks	Unit tests	2026-12-18T20:28:34.1811790Z ✔ a results link with a warning (14.700458ms)
+checks	Unit tests	2026-12-18T20:28:34.1813340Z ▶ a button that leaves out files it knows will fail
+checks	Unit tests	2026-12-18T20:28:34.1817970Z   ✔ counts only the rest (0.171334ms)
+checks	Unit tests	2026-12-18T20:28:34.1818810Z   ✔ counts them all when it would leave out every one (0.184333ms)
+checks	Unit tests	2026-12-18T20:28:34.1819480Z ✔ a button that leaves out files it knows will fail (0.472666ms)
+checks	Unit tests	2026-12-18T20:28:34.1819960Z ▶ a run that leaves out files it knows will fail
+checks	Unit tests	2026-12-18T20:28:34.1820440Z   ✔ is given only the rest (0.561084ms)
+checks	Unit tests	2026-12-18T20:28:34.1820860Z   ✔ is given every file rather than none (0.052ms)
+checks	Unit tests	2026-12-18T20:28:34.1821360Z   ✔ knows which files it left out, to say so (1.267333ms)
+checks	Unit tests	2026-12-18T20:28:34.1821940Z   ✔ keeps a file whose saved token isn’t known (0.103375ms)
+checks	Unit tests	2026-12-18T20:28:34.1822520Z ✔ a run that leaves out files it knows will fail (2.129209ms)
+checks	Unit tests	2026-12-18T20:28:34.1823120Z ▶ the files a run will be given, said before it starts
+checks	Unit tests	2026-12-18T20:28:34.1823690Z   ✔ leave out what the run leaves out (0.92475ms)
+checks	Unit tests	2026-12-18T20:28:34.1824290Z   ✔ are all of them while the list read is of other files (0.141958ms)
+checks	Unit tests	2026-12-18T20:28:34.1825970Z   ✔ are all of them rather than none (0.043875ms)
+checks	Unit tests	2026-12-18T20:28:34.1826780Z ✔ the files a run will be given, said before it starts (1.30125ms)
+checks	Unit tests	2026-12-18T20:28:34.1828610Z ▶ the walkthrough the page is given
+checks	Unit tests	2026-12-18T20:28:34.1830340Z   ✔ is shown once: after its last button, never again (2.063625ms)
+checks	Unit tests	2026-12-18T20:28:34.1842670Z   ✔ skipping marks it done, at whichever step (0.116375ms)
+checks	Unit tests	2026-12-18T20:28:34.1843270Z   ✔ is never shown in the tests’ hidden mode (0.087167ms)
+checks	Unit tests	2026-12-18T20:28:34.1843810Z   ✔ is not shown to someone who used the launcher before it existed (0.081959ms)
+checks	Unit tests	2026-12-18T20:28:34.1844470Z   ✔ each step carries what the page draws, and nothing of another’s (0.463666ms)
+checks	Unit tests	2026-12-18T20:28:34.1845090Z ✔ the walkthrough the page is given (3.766042ms)
+checks	Unit tests	2026-12-18T20:28:34.1846070Z ▶ where a step is drawn
+checks	Unit tests	2026-12-18T20:28:34.1846400Z   ✔ nowhere once it is done (0.7785ms)
+checks	Unit tests	2026-12-18T20:28:34.1846890Z   ✔ the hotkey and Accessibility take the panel; trying is a card (0.123834ms)
+checks	Unit tests	2026-12-18T20:28:34.1850380Z   ✔ a view over the search hides it (0.112625ms)
+checks	Unit tests	2026-12-18T20:28:34.1851180Z   ✔ something held is seen instead of a step that has the panel (0.082333ms)
+checks	Unit tests	2026-12-18T20:28:34.1853550Z ✔ where a step is drawn (1.504667ms)
+checks	Unit tests	2026-12-18T20:28:34.1857160Z ▶ a hotkey pressed in the walkthrough
+checks	Unit tests	2026-12-18T20:28:34.1858790Z   ✔ is the only setting it changes (1.38525ms)
+checks	Unit tests	2026-12-18T20:28:34.1859350Z   ✔ anything that isn’t a hotkey is refused (0.440833ms)
+checks	Unit tests	2026-12-18T20:28:34.1859870Z   ✔ the page is told it was set, and nothing more of the settings (0.087667ms)
+checks	Unit tests	2026-12-18T20:28:34.1860460Z   ✔ one that couldn’t be had is named, with the one that still works (0.295375ms)
+checks	Unit tests	2026-12-18T20:28:34.1860990Z ✔ a hotkey pressed in the walkthrough (2.468875ms)
+checks	Unit tests	2026-12-18T20:28:34.1861480Z ▶ keys while a step has the panel
+checks	Unit tests	2026-12-18T20:28:34.1862480Z   ✔ ↵ moves on, and Esc hides the launcher (0.23975ms)
+checks	Unit tests	2026-12-18T20:28:34.1863140Z   ✔ ↵ on a button is that button’s (0.039917ms)
+checks	Unit tests	2026-12-18T20:28:34.1863690Z   ✔ while a hotkey is waited for, Esc only stops the wait (0.028292ms)
+checks	Unit tests	2026-12-18T20:28:34.1864210Z   ✔ held down, or with a modifier, a key does nothing (0.051208ms)
+checks	Unit tests	2026-12-18T20:28:34.1864710Z ✔ keys while a step has the panel (0.56075ms)
+checks	Unit tests	2026-12-18T20:28:34.1865190Z ▶ keys on the card’s buttons
+checks	Unit tests	2026-12-18T20:28:34.1865770Z   ✔ arrows go between the buttons, up, and back to the field (0.072958ms)
+checks	Unit tests	2026-12-18T20:28:34.1866330Z   ✔ typing lands in the search field (0.248667ms)
+checks	Unit tests	2026-12-18T20:28:34.1866810Z   ✔ ↵ and Space press the button, and Tab is left alone (0.136917ms)
+checks	Unit tests	2026-12-18T20:28:34.1867250Z   ✔ a shortcut is not typing (0.057875ms)
+checks	Unit tests	2026-12-18T20:28:34.1867980Z ✔ keys on the card’s buttons (0.746334ms)
+checks	Unit tests	2026-12-18T20:28:34.3805170Z ▶ the dialog of what can be done
+checks	Unit tests	2026-12-18T20:28:34.3906940Z   ✔ a row opens with its files, joined ones by name (20.727667ms)
+checks	Unit tests	2026-12-18T20:28:34.4035140Z   ✔ a toolkit missing still opens its tool, where it is installed (0.164083ms)
+checks	Unit tests	2026-12-18T20:28:34.4140210Z   ✔ a drop on a tool’s card or link is for that tool (0.205042ms)
+checks	Unit tests	2026-12-18T20:28:34.4240160Z   ✔ Esc and ⌘W close it alone; arrows and ↵ choose (0.303084ms)
+checks	Unit tests	2026-12-18T20:28:34.4345050Z ✔ the dialog of what can be done (22.907583ms)
+checks	Unit tests	2026-12-18T20:28:34.4492590Z ✔ both defaults are written when neither is set (4.592541ms)
+checks	Unit tests	2026-12-18T20:28:34.4594730Z ✔ a default set the wrong way is written (0.573417ms)
+checks	Unit tests	2026-12-18T20:28:34.4696850Z ✔ text other than "1" or "0" counts as not so (0.265708ms)
+checks	Unit tests	2026-12-18T20:28:34.4810380Z ✔ nothing is written when both are already so (0.196ms)
+checks	Unit tests	2026-12-18T20:28:34.4912360Z ✔ nothing is written on another system or in development (0.302375ms)
+checks	Unit tests	2026-12-18T20:28:34.4994190Z ✔ the saved state folder is the one named for the bundle (0.651334ms)
+checks	Unit tests	2026-12-18T20:28:34.5026270Z ✔ a start writes the defaults once, and the next writes nothing (1.935833ms)
+checks	Unit tests	2026-12-18T20:28:34.5047760Z ✔ the saved state folder is removed when present (2.00325ms)
+checks	Unit tests	2026-12-18T20:28:34.5049160Z ✔ nothing is removed when there is no saved state (1.537125ms)
+checks	Unit tests	2026-12-18T20:28:34.5049900Z ✔ nothing is written or removed on another system or in development (2.614417ms)
+checks	Unit tests	2026-12-18T20:28:34.5051040Z ✔ a failure to write or remove is written down and doesn’t stop the start (2.281834ms)
+checks	Unit tests	2026-12-18T20:28:34.5051850Z ✔ a failure to read still removes the saved state (1.519875ms)
+checks	Unit tests	2026-12-18T20:28:34.5052350Z ℹ tests 5364
+checks	Unit tests	2026-12-18T20:28:34.5053050Z ℹ suites 1026
+checks	Unit tests	2026-12-18T20:28:34.5054020Z ℹ pass 5362
+checks	Unit tests	2026-12-18T20:28:34.5054350Z ℹ fail 1
+checks	Unit tests	2026-12-18T20:28:34.5054600Z ℹ cancelled 0
+checks	Unit tests	2026-12-18T20:28:34.5054880Z ℹ skipped 0
+checks	Unit tests	2026-12-18T20:28:34.5055320Z ℹ todo 1
+checks	Unit tests	2026-12-18T20:28:34.5055790Z ℹ duration_ms 175394.468625
+checks	Unit tests	2026-12-18T20:28:34.5056010Z 
+checks	Unit tests	2026-12-18T20:28:34.5056180Z ✖ failing tests:
+checks	Unit tests	2026-12-18T20:28:34.5056770Z 
+checks	Unit tests	2026-12-18T20:28:34.5057120Z test at src/tests/unit/folderInUseHome.test.ts:224:3
+checks	Unit tests	2026-12-18T20:28:34.5057730Z ✖ ends with the folder in use, and Home’s card gone (530.579458ms)
+checks	Unit tests	2026-12-18T20:28:34.5058540Z   AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Open Your Offlane Folder/. Input:
+checks	Unit tests	2026-12-18T20:28:34.5059180Z   
+checks	Unit tests	2026-12-18T20:28:34.5061340Z   'Offlane can now save your settings and everything you make to one folder, so you can copy it to another Mac.Not NowChoose Folder…You can choose a folder later in Settings › Offlane Folder.Choose a Folder for OfflaneYour settings and everything you make are saved here. To move to another Mac, copy this folder to it.~/Offlane SuggestedChange…Results keep their current place, outside this folder, until you change it in Settings › Offlane Folder › Results.Use This FolderI Already Have an Offlane Folder…Cancel'
+checks	Unit tests	2026-12-18T20:28:34.5063210Z   
+checks	Unit tests	2026-12-18T20:28:34.5063820Z       at TestContext.<anonymous> (/Users/runner/work/offlane-app/offlane-app/src/tests/unit/folderInUseHome.test.ts:251:14)
+checks	Unit tests	2026-12-18T20:28:34.5064530Z       at async Test.run (node:internal/test_runner/test:1453:7) {
+checks	Unit tests	2026-12-18T20:28:34.5064910Z     generatedMessage: true,
+checks	Unit tests	2026-12-18T20:28:34.5065200Z     code: 'ERR_ASSERTION',
+checks	Unit tests	2026-12-18T20:28:34.5068270Z     actual: 'Offlane can now save your settings and everything you make to one folder, so you can copy it to another Mac.Not NowChoose Folder…You can choose a folder later in Settings › Offlane Folder.Choose a Folder for OfflaneYour settings and everything you make are saved here. To move to another Mac, copy this folder to it.~/Offlane SuggestedChange…Results keep their current place, outside this folder, until you change it in Settings › Offlane Folder › Results.Use This FolderI Already Have an Offlane Folder…Cancel',
+checks	Unit tests	2026-12-18T20:28:34.5072580Z     expected: /Open Your Offlane Folder/,
+checks	Unit tests	2026-12-18T20:28:34.5073030Z     operator: 'match',
+checks	Unit tests	2026-12-18T20:28:34.5073340Z     diff: 'simple'
+checks	Unit tests	2026-12-18T20:28:34.5073560Z   }
+checks	Unit tests	2026-12-18T20:28:34.5381410Z ##[error]Process completed with exit code 1.
