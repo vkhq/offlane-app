@@ -7,6 +7,23 @@
 /** The longest a window waits for its page's saves. */
 export const SAVES_WITHIN_MS = 2000;
 
+/** What a page's web contents say of it that ends what it had to save. */
+export interface PageLife {
+  on(event: 'did-navigate' | 'render-process-gone', heard: () => void): unknown;
+}
+
+/**
+ * Has `saves` forget what the page had to save once that page is gone:
+ * another was loaded in its place, or its process ended. Not whenever the
+ * window says it starts loading: it says so too when a page only changes
+ * its own address, as it does when its session starts, just as the first
+ * change is waiting to be saved.
+ */
+export function followPage(page: PageLife, saves: PageSaves): void {
+  page.on('did-navigate', () => saves.set(false));
+  page.on('render-process-gone', () => saves.set(false));
+}
+
 export class PageSaves {
   #held = false;
   #wait: Promise<void> | null = null;

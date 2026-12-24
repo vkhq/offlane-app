@@ -2,9 +2,10 @@
 // Closing the main window, and quitting, wait for what its page has yet to
 // save to History, and never for long.
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 
-import { PageSaves } from '../../main/pageSaves';
+import { PageSaves, followPage } from '../../main/pageSaves';
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -78,3 +79,33 @@ test('a page that never answers is waited for only so long, once', async () => {
     true,
   );
 });
+
+test('a page that only changes its own address is still waited for', () => {
+  const saves = new PageSaves();
+  const contents = new EventEmitter();
+  followPage(contents, saves);
+  // The first change starts a session, whose id goes into the address:
+  // Chromium says it starts loading, and stops, though the page stays.
+  saves.set(true);
+  contents.emit('did-start-loading');
+  contents.emit('did-navigate-in-page');
+  contents.emit('did-stop-loading');
+  assert.equal(
+    saves.hold(closing(), () => {}),
+    true,
+  );
+});
+
+for (const gone of ['did-navigate', 'render-process-gone']) {
+  test(`a page that is gone (${gone}) isn’t waited for`, () => {
+    const saves = new PageSaves();
+    const contents = new EventEmitter();
+    followPage(contents, saves);
+    saves.set(true);
+    contents.emit(gone);
+    assert.equal(
+      saves.hold(closing(), () => assert.fail('asked again')),
+      false,
+    );
+  });
+}

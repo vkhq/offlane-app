@@ -232,7 +232,7 @@ import { registerMacIpc } from './helper/ipc';
 import { registerEngineIpc } from './engines/ipc';
 import { OpenedFiles } from './openedFiles';
 import { endPageRecovery, recoverPage } from './pageRecovery';
-import { PageSaves } from './pageSaves';
+import { PageSaves, followPage } from './pageSaves';
 import { logWindowLife } from './windowLog';
 import {
   type DeepLink,
@@ -1511,9 +1511,8 @@ const createWindow = (): void => {
   // A reload starts with no canvas until the page says it shows one.
   window.webContents.on('did-start-loading', () => {
     canvasShown = false;
-    pageSaves.set(false);
   });
-  window.webContents.on('render-process-gone', () => pageSaves.set(false));
+  followPage(window.webContents, pageSaves);
   // A page loaded again has forgotten the look it was told.
   window.webContents.on('did-finish-load', () => appLook.pageLoaded());
   window.webContents.on('before-input-event', (_event, input) => {
