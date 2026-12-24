@@ -35,9 +35,13 @@ export default function MakeSignatureStory() {
     add: async (signature: NewSignature) => {
       // As long as main takes, about, so Adding… shows.
       await new Promise((done) => setTimeout(done, 300));
-      const blob = new Blob([new Uint8Array(signature.png)], {
-        type: 'image/png',
-      });
+      // Its bytes, or the same as base64 text: a signature may be either.
+      const { png } = signature;
+      const bytes =
+        typeof png === 'string'
+          ? Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+          : new Uint8Array(png);
+      const blob = new Blob([bytes], { type: 'image/png' });
       const bitmap = await createImageBitmap(blob);
       const info: SignatureInfo = {
         id: crypto.randomUUID().replaceAll('-', ''),

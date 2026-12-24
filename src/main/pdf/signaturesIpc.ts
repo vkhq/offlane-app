@@ -30,7 +30,13 @@ export function registerSignaturesIpc(deps: {
   handleFrom(SIGNATURES_IPC.add, (page, sent: unknown) => {
     // Bytes, no more of them than a signature may be, and a PNG: anything
     // else is refused with a sentence for the person, and never sent on.
-    const checked = checkNewSignature(sent);
+    // The core also takes a picture as base64 text, as its other clients send
+    // it; the page only ever has bytes, so text from it is refused too.
+    const checked = checkNewSignature(
+      typeof (sent as { png?: unknown } | null | undefined)?.png === 'string'
+        ? null
+        : sent,
+    );
     if (!checked.ok) throw new Error(checked.message);
     const { label, kind, png, keep } = checked.value;
     // The page makes its pictures fit (see fitPicture), so this is one it

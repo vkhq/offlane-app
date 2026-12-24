@@ -62,12 +62,12 @@ export function formatBytes(bytes: number) {
 
 /**
  * What the core noted of a finished download ("Saved as 3 files, …"), or
- * undefined for none. The core's types don't name it yet, and an older core
- * never sends it, so it is taken only where it is text.
+ * undefined for none. An older core never sends it, and it is taken only
+ * where it is text.
  */
 export function downloadNote(job: Job): string | undefined {
   if (job.status !== 'completed') return undefined;
-  const { note } = job as { note?: unknown };
+  const { note } = job;
   return typeof note === 'string' ? note.trim() || undefined : undefined;
 }
 
