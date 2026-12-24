@@ -116,6 +116,11 @@ import {
   saidAfresh,
 } from '../../shared/launcher/footerNote';
 import {
+  listsResultsAgain,
+  trashesResult,
+  trashRefused,
+} from '../../shared/launcher/resultTrash';
+import {
   type HeldPlace,
   awaitsUndone,
   holdAfterRerank,
@@ -619,8 +624,8 @@ export function LauncherApp() {
     ],
   );
   /** Rises to search again for the same query: the file index has just
-   *  started, the view that asks for access to files has changed, or the
-   *  core says the index's count has. */
+   *  started, the view that asks for access to files has changed, the core
+   *  says the index's count has, or a result was moved to the Trash. */
   const [searchAgain, setSearchAgain] = useState(0);
   /** The show under way, by main's number for it: each searches afresh. */
   const [showSeq, setShowSeq] = useState(0);
@@ -1500,12 +1505,21 @@ export function LauncherApp() {
           )
             inputRef.current?.focus();
         } else settle(result);
+        // A result moved to the Trash goes from the list at once.
+        if (listsResultsAgain(item, chosen, result)) {
+          setSearchAgain((count) => count + 1);
+        }
       })
       .catch((error) => {
         console.error('[launcher] run failed:', error);
         setActionPanel(null);
         setConfirming(null);
-        setToast(error instanceof Error ? error.message : String(error));
+        const reason = error instanceof Error ? error.message : String(error);
+        if (trashesResult(item, chosen)) {
+          setNote(trashRefused(reason));
+          // It may be gone already: then its row goes too.
+          setSearchAgain((count) => count + 1);
+        } else setToast(reason);
         inputRef.current?.focus();
       });
   };
