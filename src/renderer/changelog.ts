@@ -3,6 +3,30 @@ export type Release = { version: string; date: string; changes: string[] };
 
 export const changelog: Release[] = [
   {
+    version: '1.15.2',
+    date: '2026-12-24',
+    changes: [
+      'What you typed but didn’t enter, such as pages in PDF to Images or a time in Trim, is kept when you switch tabs, close or quit.',
+      'The launcher stays open when you open it just as the main window closes.',
+      'Offlane finishes saving before it quits, and your folder rules are safe however soon you quit after starting it.',
+    ],
+  },
+  {
+    version: '1.15.1',
+    date: '2026-12-24',
+    changes: [
+      'Downloads, folder rules and Move to Trash never replace or delete a file of yours that has the same name as one of Offlane’s.',
+      'A live recording that was paused is kept whole.',
+      'Each tab keeps its own page and work, also when a result comes after you left it, and your last change is kept when you quit.',
+      'The Top-Edge Tray opens again: rest a file just below the menu bar, at the centre of the screen.',
+      'New signatures can be added again.',
+      'Previews of large GIFs, subtitles and cut-out pictures show whole.',
+      'Clear History asks first, and Start Over really starts over.',
+      'Recipes say what they are doing, and let you choose the engine for a step.',
+      'Extract Text tries again by itself when macOS isn’t ready at once.',
+    ],
+  },
+  {
     version: '1.15.0',
     date: '2026-12-23',
     changes: [
