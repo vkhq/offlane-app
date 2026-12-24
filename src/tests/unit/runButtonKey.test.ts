@@ -50,6 +50,7 @@ const bar = (
       busy,
       heldBecause,
       savesTo,
+      engineOffers: null,
     }),
   );
 

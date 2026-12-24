@@ -30,6 +30,7 @@ import {
   useCanvas,
   useTabState,
   useSavesTo,
+  useEngineOffers,
 } from '../../ui';
 import { DownloadResults, FfmpegRow } from './DownloadList';
 import { type Found, FoundCard, keepThumbnail, thumbnailOf } from './FoundCard';
@@ -147,6 +148,8 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     setLink(text);
     await lookUp(text);
   };
+
+  const engineOffers = useEngineOffers(tool.id);
 
   const startAfresh = useContext(StartAfreshContext);
   const startOver = () => {
@@ -390,6 +393,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
               disabled={started}
               onRun={() => void enqueue()}
               savesTo={savesTo}
+              engineOffers={engineOffers}
             />
             {!started && <FfmpegRow />}
             <FlowNotice>{notice}</FlowNotice>

@@ -70,7 +70,7 @@ export function OptionsBar<O extends Options>({
   beforeAction,
   inPlaceOfAction,
   savesTo = null,
-  engineOffers = null,
+  engineOffers,
   toolId,
 }: {
   options: O;
@@ -112,9 +112,10 @@ export function OptionsBar<O extends Options>({
   /** Where its results will be saved, said under the action and read as
    *  part of its description; null while not known. */
   savesTo?: string | null;
-  /** The engines the tool offers (see EngineView), for its Engine option;
-   *  null while they aren't known. */
-  engineOffers?: readonly EngineOffer[] | null;
+  /** The engines the tool offers (see useEngineOffers), for its Engine
+   *  option; null while they aren't known. Every bar is given them: one
+   *  that wasn't would say "Checking…" for ever. */
+  engineOffers: readonly EngineOffer[] | null;
   /** The tool, which switches to an engine downloaded from its menu. */
   toolId?: string;
 }) {

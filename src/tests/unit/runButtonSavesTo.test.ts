@@ -44,6 +44,7 @@ const bar = (savesTo: string | null, extra: Record<string, unknown> = {}) =>
       onChange: () => {},
       action: 'Convert',
       savesTo,
+      engineOffers: null,
       ...extra,
     }),
   );

@@ -101,7 +101,7 @@ export function TryRecipe({
         Object.hasOwn(tool.options, key) ? [[key, tool.options[key]]] : [],
       ),
     ) as Options;
-    return [{ at, name: look(step.toolId).name, options }];
+    return [{ at, toolId: step.toolId, name: look(step.toolId).name, options }];
   });
   return (
     <section
@@ -117,7 +117,7 @@ export function TryRecipe({
       <h2 id={titleId} className="text-[12px] font-semibold text-ink-soft">
         Try It
       </h2>
-      {asking.map(({ at, name, options }) => (
+      {asking.map(({ at, toolId, name, options }) => (
         <div key={at} className="pt-3">
           <p className="pb-1.5 text-[12px] text-ink-soft">
             Step {at + 1}, {name}, asks for:
@@ -125,10 +125,11 @@ export function TryRecipe({
           <Bar
             options={options}
             values={stepValues(options, {
-              toolId: recipe.steps[at].toolId,
+              toolId,
               values: asked[at] ?? {},
             })}
             onChange={(key, value) => onAsk(at, key, value)}
+            toolId={toolId}
           />
         </div>
       ))}

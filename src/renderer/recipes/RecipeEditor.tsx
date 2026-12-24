@@ -42,13 +42,14 @@ import {
 /**
  * The bar a step's options are set in: the app's own options bar, without
  * its button, as a tool's page shows it. Passed in, so the page's parts
- * render without the app's tool list behind it.
+ * render without the app's tool list behind it. It is always told the tool,
+ * whose engines it lists.
  */
 export type StepBar = ComponentType<{
   options: Options;
   values: OptionValues<Options>;
   onChange: (key: string, value: SettingValue) => void;
-  toolId?: string;
+  toolId: string;
 }>;
 
 /** The tools Add a Step offers, under their groups' names. */
