@@ -483,6 +483,34 @@ test('typed on in after the window stayed open, it is kept again', async () => {
   assert.deepEqual(states.map(one.has), ['7-9']);
 });
 
+describe('an End past the video’s end is fitted to it, and taken once', () => {
+  async function typedPast() {
+    await opened('trim-video');
+    const [film] = shell.box.querySelectorAll('video');
+    Object.assign(film!, { duration: 10, currentTime: 0, paused: true });
+    film!.dispatch(new FakeEvent('loadedmetadata', film!, null));
+    await rest();
+    await pressed(/^End/);
+    await typeIn(field('End'), '5:00');
+  }
+  const end = (state: Held) => optionOf(state, 'end');
+
+  test('when the window closes, which doesn’t wait for it again', async () => {
+    await typedPast();
+    const done = closed();
+    // Drawn again while its save is under way.
+    shell.select('tab');
+    const { states, took } = await done;
+    assert.deepEqual(states.map(end), [10]);
+    assert.ok(took < 1000, `the window waited ${took} ms`);
+  });
+  test('when another tab is shown', async () => {
+    await typedPast();
+    await awayAndBack();
+    assert.equal(end(now('trim-video')), 10);
+  });
+});
+
 describe('starting over clears what is typed', () => {
   test('in Trim', async () => {
     const end = fields.find(({ tool }) => tool === 'trim-video')!;

@@ -780,10 +780,12 @@ function TimeField({
   };
   const invalid = typed !== null && parseClock(typed) === null;
   // A press outside closes the menu before the field hears it is left:
-  // what was typed is kept then too.
+  // what was typed is kept then too. The field then shows the value, which
+  // may be another: a time past the video's end is fitted to it, and what
+  // was typed would count as still to be taken.
   useDraft(typed !== null && !invalid && typed !== clock(seconds), () => {
-    const parsed = commit();
-    if (parsed !== null) type(clock(parsed));
+    commit();
+    type(null);
   });
   return (
     <input
