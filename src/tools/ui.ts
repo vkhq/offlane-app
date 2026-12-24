@@ -108,9 +108,10 @@ export { useToolPreview } from '../renderer/toolkit/toolPreview';
 export { noPreview, previewError } from '../renderer/toolkit/previewTries';
 export type { Tool, ToolPage, ToolPageProps } from '../renderer/toolkit/types';
 export { ProgressBar } from '../renderer/components/ProgressBar';
-export { useTabState } from '../renderer/tabState';
+export { useTabRequest, useTabState } from '../renderer/tabState';
 export {
   downloadNote,
+  downloadsNow,
   formatBytes,
   isDownloadGone,
   noteDownloads,

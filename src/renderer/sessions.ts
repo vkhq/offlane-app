@@ -3,7 +3,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -20,11 +19,16 @@ import {
   PageDrawnContext,
   PlaceContext,
   TabContext,
+  type TabPage,
   clearTabPage,
+  isSavedKey,
+  isSessionHeld,
   onTabStateChange,
   readTabValue,
+  renewTabPage,
   seedTab,
-  snapshotTab,
+  snapshotPage,
+  useTabPage,
   useTabState,
   writeTabValue,
 } from './tabState';
@@ -62,6 +66,11 @@ export type SessionLabel = {
   /** For a playlist, how many videos it has. */
   playlist?: number | null;
 } | null;
+
+/** What the page holds under a key, or `none` while it holds nothing: a
+ *  label is made from this, as what came since the page was last drawn is
+ *  there too. */
+export type Held = <T>(key: string, none: T) => T;
 
 /** How long after the last change a session is saved. */
 const settle = 400;
@@ -385,139 +394,203 @@ export function useLeaveSession() {
   }, [tabId, pathname, point]);
 }
 
-export function useSession(
+/** Saves what one place in a tab holds to its session: whoever changes it,
+ *  and whether or not its page is drawn, so that has one owner. */
+type Keeper = {
+  toolId: string;
+  /** What History shows for it, as the page last drawn there says. */
+  label: (held: Held) => SessionLabel;
+  /** The session it had last, for a run answered once other work took its
+   *  place. */
+  last: string | null;
+  /** The session it started that has no entry in History yet, if any. */
+  unsaved: string | null;
+  /** The session it saved last. */
+  saved: string | null;
+  /** Its page is drawn. */
+  drawn: boolean;
+  /** Puts a session in the page's address, or takes it out (see usePoint). */
+  point: (next: string | null) => boolean;
+  timer: number | undefined;
+  held: Held;
+  /** Saves it as it is now: what it holds is read at once, so it can be
+   *  cleared straight after. */
+  save: () => Promise<void>;
+  /** Saves once nothing more has changed for a moment. */
+  saveSoon: () => void;
+};
+const keepers = new WeakMap<TabPage, Keeper>();
+
+function keeperOf(
+  page: TabPage,
   toolId: string,
-  label: () => SessionLabel,
-  /** Saved again when this changes: how its runs stand. */
-  watch?: string,
+  label: Keeper['label'],
+  point: Keeper['point'],
 ) {
-  const tabId = useContext(TabContext);
-  const { pathname } = useLocation();
-  const [id, setId] = useTabState<string | null>('session', null);
-  const pointAt = usePoint();
-  const place = useContext(PlaceContext);
-  const latest = useRef({ id, label });
-  latest.current = { id, label };
-  const timer = useRef<number>(undefined);
-  const drawn = useContext(PageDrawnContext);
-
-  /** Makes `next` the page's session, or none, in its address too. */
-  const point = useCallback(
-    (next: string | null) => {
-      if (!pointAt(next)) return;
-      // At once, for a save that comes before the page is drawn again, or
-      // when it never is.
-      latest.current = { ...latest.current, id: next };
-      setId(next);
-    },
-    [setId, pointAt],
-  );
-
-  /** Saves the page as it is now: what it holds is read at once, so it can
-   *  be cleared straight after. */
-  const save = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
+  let keeper = keepers.get(page);
+  if (keeper) return keeper;
+  const held: Held = (key, none) =>
+    page.values.has(key) ? (page.values.get(key) as typeof none) : none;
+  /** The session it is saved to, if it has one. */
+  const session = () => {
+    const id = held<string | null>('session', null);
+    if (id) made.last = id;
+    return id ?? (page.state === 'replaced' ? made.last : null);
+  };
+  const save = async () => {
+    window.clearTimeout(made.timer);
+    made.timer = undefined;
     waiting.delete(save);
-    const { id: sessionId, label: labelOf } = latest.current;
-    const shown = sessionId && labelOf();
-    if (!sessionId || !shown) return tellSaving();
+    const id = session();
+    const shown = id && made.label(held);
+    if (id && !shown && made.unsaved === id && page.state === 'here') {
+      // Nothing is left of it to save, and nothing was saved: no address
+      // names a session History doesn't have.
+      made.unsaved = null;
+      made.point(null);
+    }
+    const replaced = page.state === 'replaced';
+    // Another tab has opened it since: that one's changes are the newer.
+    if (!id || !shown || (replaced && isSessionHeld(id))) return tellSaving();
+    // One removed from History stays removed when an answer comes to a page
+    // that isn't showing; only what is done on the page keeps it again.
+    const mayBeGone =
+      !beingSaved.has(id) && (replaced || (!made.drawn && made.saved === id));
     const kept = {
-      state: serialize(snapshotTab(tabId, pathname)).then((state) =>
-        JSON.stringify(state),
+      state: serialize(snapshotPage(page)).then((plain) =>
+        JSON.stringify(plain),
       ),
     };
-    beingSaved.set(sessionId, kept);
+    beingSaved.set(id, kept);
+    made.saved = id;
+    made.unsaved = null;
     tellSaving();
     try {
-      const state = await kept.state;
+      if (mayBeGone && !(await isInHistory(id))) return;
+      if (replaced && isSessionHeld(id)) return;
+      const plain = await kept.state;
+      const meta = await metaOf(shown);
+      // Changed again meanwhile: the later save has this and more.
+      if (beingSaved.get(id) !== kept) return;
       await window.sessions.save({
-        id: sessionId,
-        toolId,
+        id,
+        toolId: made.toolId,
         title: shown.title,
         summary: shown.summary,
-        meta: await metaOf(shown),
-        state,
+        meta,
+        state: plain,
       });
     } catch (error) {
       // History misses this change; the page itself carries on.
       console.error('[sessions] save failed:', error);
     } finally {
-      if (beingSaved.get(sessionId) === kept) beingSaved.delete(sessionId);
+      if (beingSaved.get(id) === kept) beingSaved.delete(id);
       tellSaving();
     }
-  }, [tabId, pathname, toolId]);
-
-  /** Saves once the page has settled: nothing more changed for a moment. */
-  const saveSoon = useCallback(() => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void save(), settle);
-    waiting.set(save, tabId);
+  };
+  const saveSoon = () => {
+    if (!session()) return;
+    window.clearTimeout(made.timer);
+    made.timer = window.setTimeout(() => void save(), settle);
+    waiting.set(save, page.tabId);
     tellSaving();
-  }, [save, tabId]);
+  };
+  const made: Keeper = {
+    toolId,
+    label,
+    last: null,
+    unsaved: null,
+    saved: null,
+    drawn: false,
+    point,
+    timer: undefined,
+    held,
+    save,
+    saveSoon,
+  };
+  keepers.set(page, made);
+  return made;
+}
 
-  // Saves a moment after the page's state settles, once there is a session.
+const isInHistory = (id: string) =>
+  window.sessions.get(id).then(Boolean, () => false);
+
+// Every change to what a place holds saves its session, once it has one.
+onTabStateChange((_tab, slot, page) => {
+  if (isSavedKey(slot.slice(page.pathname.length + 1))) {
+    keepers.get(page)?.saveSoon();
+  }
+});
+
+export function useSession(
+  toolId: string,
+  label: (held: Held) => SessionLabel,
+  /** Saved again when this changes: how its runs stand. */
+  watch?: string,
+) {
+  const page = useTabPage();
+  const { tabId, pathname } = page;
+  useTabState<string | null>('session', null);
+  const point = usePoint();
+  const place = useContext(PlaceContext);
+  const drawn = useContext(PageDrawnContext);
+  const keeper = keeperOf(page, toolId, label, point);
+  keeper.label = label;
+  keeper.point = point;
+
+  // Leaving the page (another tab, another tool) saves what is pending.
   useEffect(() => {
-    const prefix = `${pathname}:`;
-    const off = onTabStateChange((changedTab, slot) => {
-      if (changedTab !== tabId || !slot.startsWith(prefix)) return;
-      if (!latest.current.id) return;
-      saveSoon();
-    });
+    keeper.drawn = true;
     return () => {
-      off();
-      // Leaving the page (another tab, another tool) saves what is pending.
-      if (timer.current !== undefined) void save();
+      if (keeper.timer !== undefined) void keeper.save();
+      keeper.drawn = false;
     };
-  }, [tabId, pathname, save, saveSoon]);
+  }, [keeper]);
 
   // Its runs starting and finishing change how History shows it.
   useEffect(() => {
-    if (!latest.current.id || watch === undefined) return;
-    saveSoon();
-  }, [watch, saveSoon]);
-
-  // A session started by an answer this page asked for before its tab was
-  // switched away from and back: the page drawn since takes it on.
-  useEffect(() => {
-    const held =
-      (readTabValue(tabId, pathname, 'session') as string | null) ?? null;
-    if (held === id) return;
-    setId(held);
-    if (!held) return;
-    saveSoon();
-  });
+    if (watch !== undefined) keeper.saveSoon();
+  }, [watch, keeper]);
 
   /** Starts the session, if it hasn't started, and saves it. */
   const record = useCallback(() => {
     // Something asked before the page started over, answered since: the page
     // there now has a session of its own.
-    if (drawn.over || !place.open()) return;
+    if (drawn.over || page.state !== 'here' || !place.open()) return;
     // What the tab holds, rather than what this page last drew: its tab may
     // have been left and come back to since, and have a session already.
-    const held = readTabValue(tabId, pathname, 'session');
-    // The tab has gone on to another session at this address.
-    if (latest.current.id && held !== latest.current.id) return;
-    if (!held) point(crypto.randomUUID());
+    // Only one there is something to save of gets into the address.
+    if (!readTabValue(tabId, pathname, 'session')) {
+      if (!keeper.label(keeper.held)) return;
+      const id = crypto.randomUUID();
+      if (point(id)) keeper.unsaved = id;
+    }
     // The new id, and the action's own state, are saved once they settle.
-    saveSoon();
-  }, [drawn, place, tabId, pathname, point, saveSoon]);
+    keeper.saveSoon();
+  }, [drawn, place, page, tabId, pathname, point, keeper]);
 
   /** Ends the session; the page's next action starts another. */
   const reset = useCallback(() => {
     // Only its own: the tab may have gone on to another since.
-    const own = latest.current.id;
-    const holds = own && readTabValue(tabId, pathname, 'session') === own;
+    if (page.state !== 'here' || !keeper.held('session', null)) return;
     // Its last change is still in History's entry, however soon it ended.
-    if (holds && timer.current !== undefined) void save();
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-    waiting.delete(save);
-    tellSaving();
-    if (holds) point(null);
-  }, [tabId, pathname, point, save]);
+    if (keeper.timer !== undefined) void keeper.save();
+    point(null);
+  }, [page, point, keeper]);
 
-  return { record, reset };
+  /** Ends the session and goes on to new work in the same page, which holds
+   *  `values` in place of what it held under their keys. */
+  const renew = useCallback(
+    (values: Record<string, unknown>) => {
+      const had = page.state === 'here' && keeper.held('session', null);
+      if (had && keeper.timer !== undefined) void keeper.save();
+      renewTabPage(page, { ...values, session: null });
+      if (had) point(null);
+    },
+    [page, point, keeper],
+  );
+
+  return { record, reset, renew };
 }
 
 // The saved sessions, newest first, for History. Loaded on first use and

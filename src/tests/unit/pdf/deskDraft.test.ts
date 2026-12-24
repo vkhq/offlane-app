@@ -86,7 +86,10 @@ async function screen(tab: string, first: Shown) {
   page.body.appendChild(box);
   const root = createRoot(box as never);
   const draw = (shown: Shown) =>
-    act(async () =>
+    act(async () => {
+      // The files are the tab's, as a Desk keeps them.
+      const { items } = holding(shown.files);
+      tabs.writeTabValue(tab, '/delete-pages', 'items', items);
       root.render(
         createElement(
           MemoryRouter,
@@ -96,8 +99,8 @@ async function screen(tab: string, first: Shown) {
             children: createElement(Probe, shown),
           }),
         ),
-      ),
-    );
+      );
+    });
   await draw(first);
   return {
     draw,

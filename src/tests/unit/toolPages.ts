@@ -248,9 +248,15 @@ export async function open(
     write: (key: string, value: unknown) =>
       tabState.writeTabValue(tabId, pathname, key, value),
     read: (key: string) => tabState.readTabValue(tabId, pathname, key),
-    close: async () => {
+    /** Takes the page away, as another tab shown does; `open` with the same
+     *  tab, and no values, comes back to it. */
+    leave: async () => {
       await act(async () => root.unmount());
       page.body.removeChild(box);
+    },
+    close: async () => {
+      await act(async () => root.unmount());
+      if (box.parentNode) page.body.removeChild(box);
       tabState.clearTabState(tabId);
     },
   };

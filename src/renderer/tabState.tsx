@@ -1,40 +1,119 @@
 import {
+  type Dispatch,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useState,
+  useRef,
+  useSyncExternalStore,
 } from 'react';
 import { useLocation } from 'react-router-dom';
 
 /**
- * What each tab's page was showing, so a tab looks the same when it is shown
- * again: only the active tab's page is mounted, and the others' state waits
- * here. Each value belongs to a tab and to the page it was on, so a tab that
- * goes to another tool starts that tool afresh, and going back restores the
- * first. Kept in memory only, as it holds dropped files.
+ * What one page of a tab holds, by key: its place in the tab. Only the
+ * active tab's page is mounted, and the others' values wait here, so a tab
+ * looks the same when it is shown again. A tab that goes to another tool
+ * starts that tool afresh, and going back restores the first. Kept in memory
+ * only, as it holds dropped files.
+ *
+ * Whoever asked for something holds on to the place they asked from, so an
+ * answer that comes late still reaches it, drawn or not. Starting over,
+ * closing and reloading each end a place; what comes next is another.
  */
-const stores = new Map<string, Map<string, unknown>>();
-
-const storeFor = (id: string) => {
-  let store = stores.get(id);
-  if (!store) stores.set(id, (store = new Map()));
-  return store;
+export type TabPage = {
+  readonly tabId: string;
+  readonly pathname: string;
+  readonly values: Map<string, unknown>;
+  /** `here` while it is what the tab holds; `replaced` once other work took
+   *  its place, when the tab no longer sees it but History still has its
+   *  session; `closed` once its tab was closed or reloaded, when nothing
+   *  changes it any more. */
+  state: 'here' | 'replaced' | 'closed';
 };
 
-/** Forgets what a tab's page was showing, for a closed or reloaded tab. */
-export const clearTabState = (id: string) => stores.delete(id);
+const stores = new Map<string, Map<string, TabPage>>();
 
-/** Told the tab and slot of each value a page changes (see sessions.ts). */
-type Listener = (tabId: string, slot: string) => void;
+const pageThere = (tabId: string, pathname: string) =>
+  stores.get(tabId)?.get(pathname);
+
+/** Puts a new place, holding `values`, where the tab has `pathname`. */
+function putPage(
+  tabId: string,
+  pathname: string,
+  values: Iterable<[string, unknown]> = [],
+) {
+  const page: TabPage = {
+    tabId,
+    pathname,
+    values: new Map(values),
+    state: 'here',
+  };
+  let pages = stores.get(tabId);
+  if (!pages) stores.set(tabId, (pages = new Map()));
+  pages.set(pathname, page);
+  return page;
+}
+
+/** What the tab holds at `pathname`, made if there is nothing yet. */
+const tabPage = (tabId: string, pathname: string) =>
+  pageThere(tabId, pathname) ?? putPage(tabId, pathname);
+
+/** Whether some tab holds the session `id` now. */
+export function isSessionHeld(id: string) {
+  for (const pages of stores.values()) {
+    for (const page of pages.values()) {
+      if (page.values.get('session') === id) return true;
+    }
+  }
+  return false;
+}
+
+/** Forgets what a tab's page was showing, for a closed or reloaded tab. */
+export function clearTabState(id: string) {
+  for (const page of stores.get(id)?.values() ?? []) page.state = 'closed';
+  stores.delete(id);
+}
+
+/** Told the tab and slot of each value a page changes, and the place it was
+ *  changed in (see sessions.ts). */
+type Listener = (tabId: string, slot: string, page: TabPage) => void;
 const listeners = new Set<Listener>();
 
 export function onTabStateChange(listener: Listener) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
+}
+
+/** What draws each value, by tab, path and key, to be drawn again when it
+ *  changes; under no key, what draws a place, for when another takes it. */
+const drawers = new Map<string, Set<() => void>>();
+const drawnAt = (tabId: string, pathname: string, key = '') =>
+  `${tabId}\n${pathname}\n${key}`;
+
+function onDraw(at: string, draw: () => void) {
+  let set = drawers.get(at);
+  if (!set) drawers.set(at, (set = new Set()));
+  set.add(draw);
+  return () => {
+    set.delete(draw);
+    if (set.size === 0 && drawers.get(at) === set) drawers.delete(at);
+  };
+}
+
+const redraw = (at: string) => drawers.get(at)?.forEach((draw) => draw());
+
+/** Sets a value in `page`, and has whatever shows it follow. */
+function setIn(page: TabPage, key: string, value: unknown) {
+  const { tabId, pathname, values, state } = page;
+  if (values.has(key) && Object.is(values.get(key), value)) return;
+  values.set(key, value);
+  if (state === 'here') redraw(drawnAt(tabId, pathname, key));
+  listeners.forEach((listener) => listener(tabId, `${pathname}:${key}`, page));
 }
 
 /** Keys a snapshot leaves out: where the page was scrolled or panned to
@@ -46,40 +125,50 @@ const unsaved = new Set(['scroll', 'camera']);
  *  never saved with a session: a password. */
 export const SECRET_KEY = 'secret:';
 
-/**
- * What the tab's page at `pathname` holds, by key: everything it keeps with
- * `useTabState`, to save as a session.
- */
+/** Whether the value under `key` is saved with a session. */
+export const isSavedKey = (key: string) =>
+  !unsaved.has(key) && !key.startsWith('view:') && !key.startsWith(SECRET_KEY);
+
+/** Everything `page` keeps with `useTabState`, by key, to save as a
+ *  session. */
+export const snapshotPage = (page: TabPage): Record<string, unknown> =>
+  Object.fromEntries([...page.values].filter(([key]) => isSavedKey(key)));
+
+/** The same, of the tab's page at `pathname`. */
 export function snapshotTab(tabId: string, pathname: string) {
-  const values: Record<string, unknown> = {};
-  const prefix = `${pathname}:`;
-  for (const [slot, value] of stores.get(tabId) ?? []) {
-    const key = slot.slice(prefix.length);
-    if (
-      slot.startsWith(prefix) &&
-      !unsaved.has(key) &&
-      !key.startsWith('view:') &&
-      !key.startsWith(SECRET_KEY)
-    ) {
-      values[key] = value;
-    }
-  }
-  return values;
+  const page = pageThere(tabId, pathname);
+  return page ? snapshotPage(page) : {};
 }
 
-/** One value of a tab's page, set at once, ahead of its page's effects. */
+/** One value of a tab's page, set from outside the page. */
 export function writeTabValue(
   tabId: string,
   pathname: string,
   key: string,
   value: unknown,
 ) {
-  storeFor(tabId).set(`${pathname}:${key}`, value);
+  tabPage(tabId, pathname).values.set(key, value);
+  redraw(drawnAt(tabId, pathname, key));
 }
 
 /** The value `key` the tab's page at `pathname` holds, if any. */
 export const readTabValue = (tabId: string, pathname: string, key: string) =>
-  stores.get(tabId)?.get(`${pathname}:${key}`);
+  pageThere(tabId, pathname)?.values.get(key);
+
+/** Puts another place where `page` was, holding `values`, and has the page
+ *  drawn there, if any, show that. */
+function takeOver(page: TabPage, values: Iterable<[string, unknown]>) {
+  page.state = 'replaced';
+  const { tabId, pathname } = page;
+  const next = putPage(tabId, pathname, values);
+  redraw(drawnAt(tabId, pathname));
+  for (const key of new Set([...page.values.keys(), ...next.values.keys()])) {
+    redraw(drawnAt(tabId, pathname, key));
+    if (page.values.get(key) !== next.values.get(key)) {
+      listeners.forEach((listen) => listen(tabId, `${pathname}:${key}`, next));
+    }
+  }
+}
 
 /** Empties the tab's page at `pathname`, so it next shows afresh; but for
  *  the values under the keys in `keep`. */
@@ -88,15 +177,20 @@ export function clearTabPage(
   pathname: string,
   keep: readonly string[] = [],
 ) {
-  const store = stores.get(tabId);
-  if (!store) return;
-  const prefix = `${pathname}:`;
-  for (const slot of store.keys()) {
-    if (!slot.startsWith(prefix) || keep.includes(slot.slice(prefix.length))) {
-      continue;
-    }
-    store.delete(slot);
-  }
+  const page = pageThere(tabId, pathname);
+  if (!page) return;
+  takeOver(
+    page,
+    [...page.values].filter(([key]) => keep.includes(key)),
+  );
+}
+
+/** Goes on to new work in the page drawn at `page`, without drawing it anew:
+ *  it holds what it held, but for `values`. An answer still on its way to
+ *  the work before doesn't reach the new. */
+export function renewTabPage(page: TabPage, values: Record<string, unknown>) {
+  if (page.state !== 'here') return;
+  takeOver(page, [...page.values, ...Object.entries(values)]);
 }
 
 /**
@@ -108,9 +202,8 @@ export function seedTab(
   pathname: string,
   values: Record<string, unknown>,
 ) {
-  const store = storeFor(tabId);
   for (const [key, value] of Object.entries(values)) {
-    store.set(`${pathname}:${key}`, value);
+    writeTabValue(tabId, pathname, key, value);
   }
 }
 
@@ -174,31 +267,89 @@ export function TabProvider({
   return <TabContext value={id}>{children}</TabContext>;
 }
 
-/** Where in its tab's store a page keeps the value `key`. */
-function useSlot(key: string) {
+/** The place of the page below in its tab: the one drawn there now, which
+ *  is another once the page has gone on to new work. A page still drawn as
+ *  its tab closes keeps its own. */
+export function useTabPage(): TabPage {
   const id = useContext(TabContext);
   const { pathname } = useLocation();
-  return { id, slot: `${pathname}:${key}` };
+  const last = useRef<TabPage>(null);
+  const read = () => {
+    const was = last.current;
+    const mine = was?.tabId === id && was.pathname === pathname ? was : null;
+    const now = pageThere(id, pathname) ?? mine ?? tabPage(id, pathname);
+    last.current = now;
+    return now;
+  };
+  const subscribe = useCallback(
+    (draw: () => void) => onDraw(drawnAt(id, pathname), draw),
+    [id, pathname],
+  );
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 /**
  * `useState` for a page's state that should outlast its page: the value is
  * kept for the tab while another tab is showing, and comes back with it.
+ *
+ * Setting it writes to the page's own place at once, whether or not the page
+ * is still drawn, so an answer that comes after its tab was left is there
+ * when the tab is shown again. Once the place was closed or reloaded it does
+ * nothing, and once other work took its place, that work never sees it.
  */
 export function useTabState<T>(key: string, initial: T | (() => T)) {
-  const { id, slot } = useSlot(key);
-  const [value, setValue] = useState<T>(() => {
-    const store = stores.get(id);
-    if (store?.has(slot)) return store.get(slot) as T;
-    return initial instanceof Function ? initial() : initial;
-  });
+  const page = useTabPage();
+  const { tabId, pathname } = page;
+  /** What it starts as, worked out once and only if nothing is held. */
+  const start = useRef<{ value: T; initial: T | (() => T) }>(null);
+  start.current ??= { value: undefined as T, initial };
+  const read = useCallback(() => {
+    if (page.values.has(key)) return page.values.get(key) as T;
+    const first = start.current!;
+    if (first.initial instanceof Function) {
+      first.value = first.initial();
+      first.initial = first.value;
+    } else first.value = first.initial;
+    return first.value;
+  }, [page, key]);
+  const subscribe = useCallback(
+    (draw: () => void) => onDraw(drawnAt(tabId, pathname, key), draw),
+    [tabId, pathname, key],
+  );
+  const value = useSyncExternalStore(subscribe, read, read);
+  // What it starts as is held too, so a snapshot has every value.
   useEffect(() => {
-    const store = storeFor(id);
-    const changed = store.get(slot) !== value;
-    store.set(slot, value);
-    if (changed) listeners.forEach((listener) => listener(id, slot));
-  }, [id, slot, value]);
+    if (page.state === 'here' && !page.values.has(key)) setIn(page, key, value);
+  }, [page, key, value]);
+  const setValue = useCallback<Dispatch<SetStateAction<T>>>(
+    (next) => {
+      if (page.state === 'closed') return;
+      setIn(page, key, next instanceof Function ? next(read()) : next);
+    },
+    [page, key, read],
+  );
   return [value, setValue] as const;
+}
+
+/**
+ * What a page has asked for and waits on, kept with its tab but never saved:
+ * whether anything is under way, and a way to ask. Each asking knows whether
+ * it is still the `latest`, so an older answer is dropped, and says when it
+ * is `done`.
+ */
+export function useTabRequest(name: string) {
+  const page = useTabPage();
+  const key = `view:asked:${name}`;
+  const [asked, setAsked] = useTabState<object | null>(key, null);
+  const ask = () => {
+    const mine = {};
+    setAsked(mine);
+    return {
+      latest: () => page.values.get(key) === mine,
+      done: () => setAsked((now) => (now === mine ? null : now)),
+    };
+  };
+  return [asked !== null, ask] as const;
 }
 
 /**
@@ -209,28 +360,21 @@ export function useTabState<T>(key: string, initial: T | (() => T)) {
  * reload), and writing it isn't a change to the session.
  */
 export function useTabView<T>(key: string) {
-  const { id, slot } = useSlot(`view:${key}`);
-  return useMemo(
-    () => ({
-      read: () => stores.get(id)?.get(slot) as T | undefined,
-      write: (value: T) => void storeFor(id).set(slot, value),
-    }),
-    [id, slot],
-  );
+  return useTabStash<T>(`view:${key}`);
 }
 
 /** Keeps the scroll position of a page's scrolling area with its tab. */
 export function useTabScroll(ref: RefObject<HTMLElement | null>) {
-  const { id, slot } = useSlot('scroll');
+  const scroll = useTabStash<number>('scroll');
   // Before the page is painted, so it never shows at the top first.
   useLayoutEffect(() => {
     const area = ref.current;
     if (!area) return;
-    area.scrollTop = (stores.get(id)?.get(slot) as number | undefined) ?? 0;
-    const onScroll = () => storeFor(id).set(slot, area.scrollTop);
+    area.scrollTop = scroll.read() ?? 0;
+    const onScroll = () => scroll.write(area.scrollTop);
     area.addEventListener('scroll', onScroll, { passive: true });
     return () => area.removeEventListener('scroll', onScroll);
-  }, [ref, id, slot]);
+  }, [ref, scroll]);
 }
 
 /**
@@ -238,9 +382,13 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>) {
  * rendering again or telling History: where a canvas was panned to.
  */
 export function useTabStash<T>(key: string) {
-  const { id, slot } = useSlot(key);
-  return {
-    read: () => stores.get(id)?.get(slot) as T | undefined,
-    write: (value: T) => void storeFor(id).set(slot, value),
-  };
+  const id = useContext(TabContext);
+  const { pathname } = useLocation();
+  return useMemo(
+    () => ({
+      read: () => readTabValue(id, pathname, key) as T | undefined,
+      write: (value: T) => void tabPage(id, pathname).values.set(key, value),
+    }),
+    [id, pathname, key],
+  );
 }

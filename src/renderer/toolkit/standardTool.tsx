@@ -21,14 +21,16 @@ import {
 } from 'offlane-core/shared/tools';
 import { refusalNote, splitByKind } from '../../shared/acceptFiles';
 import { addActivity } from '../history';
-import type {
-  MediaRef,
-  SavedFile,
-  SessionStatus,
-} from 'offlane-core/shared/types';
+import type { MediaRef, SavedFile } from 'offlane-core/shared/types';
 import { savedFileOf, useSession } from '../sessions';
 import { StartAfreshContext } from '../freshPage';
-import { OpenSeededContext, useTabState, useTabView } from '../tabState';
+import {
+  OpenSeededContext,
+  useTabPage,
+  useTabRequest,
+  useTabState,
+  useTabView,
+} from '../tabState';
 import { AskOver } from '../components/StopRunsDialog';
 import { startOverWords, UNSAVED_KEY } from '../components/tabWork';
 import { handBackShown } from 'offlane-core/shared/launcher/window';
@@ -46,7 +48,7 @@ import {
   leftOutOf,
   pastTense,
 } from './verbs';
-import { isToolJobGone, noteToolJobs, useAllJobs } from './jobs';
+import { isToolJobGone, noteToolJobs, runStatuses, useAllJobs } from './jobs';
 import { LinkField } from './LinkField';
 import { invalidLink, toLink } from './links';
 import { Recorder, formatClock, recordChoice, useRecording } from './Recorder';
@@ -102,7 +104,7 @@ import { usePageInput } from './usePageInput';
 import type { ToolPage } from './types';
 import type { ResultHelp } from './ResultCard';
 import { cardWords } from './jobLines';
-import { useToolForm, withTickets } from './useToolForm';
+import { heldValues, useToolForm, withTickets } from './useToolForm';
 import { type Rerun, ownPatch, rerunOf, withPatch } from './rerun';
 import { refreshRememberedSettings } from '../rememberedSettings';
 import { type SavesToInputs, useSavesTo } from './SavesTo';
@@ -369,7 +371,8 @@ const inputSteps = {
  * a recording); once there is something, the tool's options and its action;
  * once it has run, the results, each with the tools it can go on to. A tool
  * with no handler yet says so. Its files, link, options and runs are kept
- * with the tab; a recording is not, as it stops when its tab is left.
+ * with the tab, and so is a finished recording; one still being made stops
+ * when its tab is left.
  */
 export function standardTool<O extends Options>(
   config: StandardTool<O>,
@@ -378,6 +381,7 @@ export function standardTool<O extends Options>(
     const { input, options, action, editor: Editor, list: List } = config;
     const [values, setValue, resetValues, fitValues, startValuesAgain] =
       useToolForm(options, tool.id);
+    const page = useTabPage();
     const [items, setItems] = useTabState<Item[]>('items', []);
     /** The file picked for each file option, kept with the tab (sessions
      *  save Files by reference). */
@@ -395,7 +399,7 @@ export function standardTool<O extends Options>(
     const ownHeld = config.useHeld?.(values, files) ?? null;
     const leftOut = config.useLeftOut?.(values, files) ?? [];
     const [notice, setNotice] = useTabState('notice', '');
-    const [busy, setBusy] = useState(false);
+    const [busy, ask] = useTabRequest('run');
     const [hints, setHints] = useState<OptionHints>({});
     /** What the tool's list says holds its button (see ToolListProps). */
     const [listHeld, setListHeld] = useState<string | null>(null);
@@ -549,28 +553,22 @@ export function standardTool<O extends Options>(
         />
       );
     const allJobs = useAllJobs();
-    // How each of its runs stands, for History; one not yet heard of has
-    // only just started.
     // A run removed from the list is no longer this workflow's: it drops
     // out of the results and of how its session stands.
     const kept = own.filter((id) => !isToolJobGone(id));
     useEffect(() => {
       if (kept.length !== own.length) setOwn(kept);
     });
-    const runs: Record<string, SessionStatus> = Object.fromEntries(
-      kept.map((id) => {
-        const job = allJobs.find((candidate) => candidate.id === id);
-        const status = job?.status ?? 'running';
-        return [id, status === 'queued' ? 'running' : status];
-      }),
-    );
+    const runs = runStatuses(own);
     // Saved to History from its first action on: files added, or a link
     // run. A recording isn't kept, so a recording tool has no session to
     // open again.
     const session = useSession(
       tool.id,
-      () => {
+      (held) => {
         if (input.kind === 'record') return null;
+        const items = held<Item[]>('items', []);
+        const link = held('link', '');
         const first = input.kind === 'link' ? link : items[0];
         if (!first) return null;
         const name =
@@ -580,9 +578,11 @@ export function standardTool<O extends Options>(
         const count = input.kind === 'drop' ? items.length : 1;
         return {
           title: count > 1 ? `${name} and ${count - 1} more` : name,
-          summary: summarizeOptions(options, values).join(' · '),
+          summary: summarizeOptions(options, heldValues(options, held)).join(
+            ' · ',
+          ),
           preview: items.find((item) => typeof item !== 'string') ?? null,
-          jobs: runs,
+          jobs: runStatuses(held('jobs', [])),
           doing: 'In progress',
           done: pastTense(action),
         };
@@ -736,7 +736,7 @@ export function standardTool<O extends Options>(
       if (!ready || locked || notReady || config.blocked?.(runValues)) return;
       if (ownHeld) return;
       if (List && listHeld) return;
-      if (starting.current) return;
+      if (starting.current || busy) return;
       starting.current = true;
       try {
         await start(runValues);
@@ -768,7 +768,11 @@ export function standardTool<O extends Options>(
       const focused = document.activeElement;
       const startedFrom = focused === document.body ? null : focused;
       session.record();
-      setBusy(true);
+      const asked = ask();
+      /** Other files were chosen, or taken out, since: the run is still the
+       *  page's, but they wait for theirs, and nothing is said of it. */
+      const others = () =>
+        input.kind === 'drop' && page.values.get('items') !== items;
       try {
         const added = items.filter((item) => typeof item !== 'string');
         const given = again
@@ -817,12 +821,16 @@ export function standardTool<O extends Options>(
           },
           ...current.filter((round) => !round.ids.every(gone)),
         ]);
+        // Its session may have gone with its files.
+        session.record();
+        if (others()) return setChanging(true);
         setChanging(false);
         setNotice('');
       } catch (error) {
+        if (others()) return;
         setNotice(error instanceof Error ? error.message : String(error));
       } finally {
-        setBusy(false);
+        asked.done();
       }
     };
 

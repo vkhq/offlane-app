@@ -47,11 +47,17 @@ import { pastTense, progressive } from 'offlane-core/shared/verbs';
 import { UNSAVED_KEY } from '../../components/tabWork';
 import { addActivity } from '../../history';
 import { useSession } from '../../sessions';
-import { useTabState, useTabView } from '../../tabState';
-import { isToolJobGone, noteToolJobs, useAllJobs } from '../../toolkit/jobs';
+import { useTabRequest, useTabState, useTabView } from '../../tabState';
+import {
+  isToolJobGone,
+  noteToolJobs,
+  runStatuses,
+  useAllJobs,
+} from '../../toolkit/jobs';
 import type { Tool } from '../../toolkit/types';
 import type { DeskHistory } from './Desk';
 import type { DeskItem, Documents } from './useDocuments';
+import { filesOf } from './useGiven';
 
 // The Board, kept with the tab.
 
@@ -344,8 +350,8 @@ export function useDeskRun({
   const [rounds, setRounds] = useTabState<DeskRound[]>('runs', []);
   const [shown, setShown] = useTabState('strip', false);
   const [, setUnsavedTab] = useTabState<string | null>(UNSAVED_KEY, null);
-  const [error, setError] = useState('');
-  const [starting, setStarting] = useState(false);
+  const [error, setError] = useTabState('view:error', '');
+  const [starting, ask] = useTabRequest('run');
   const allJobs = useAllJobs();
   const handBack = useTabView<string>('handBack').read();
 
@@ -354,17 +360,14 @@ export function useDeskRun({
   useEffect(() => {
     if (kept.length !== own.length) setOwn(kept);
   });
-  const statusOf = (id: string) => {
-    const status = allJobs.find((job) => job.id === id)?.status ?? 'running';
-    return status === 'queued' ? 'running' : status;
-  };
-  const runs = Object.fromEntries(kept.map((id) => [id, statusOf(id)]));
+  const runs = runStatuses(own);
 
   const doing = progressive(action);
   const done = pastTense(action);
   const session = useSession(
     tool.id,
-    () => {
+    (held) => {
+      const items = filesOf(held('items', []));
       const first = items[0];
       if (!first) return null;
       return {
@@ -374,7 +377,7 @@ export function useDeskRun({
             : first.name,
         summary,
         preview: first,
-        jobs: runs,
+        jobs: runStatuses(held('jobs', [])),
         doing,
         done,
       };
@@ -441,9 +444,9 @@ export function useDeskRun({
 
   const busy = useRef(false);
   const run = async (request: DeskRunRequest): Promise<boolean> => {
-    if (busy.current) return false;
+    if (busy.current || starting) return false;
     busy.current = true;
-    setStarting(true);
+    const asked = ask();
     setError('');
     try {
       const open = readyDocs(documents.docs);
@@ -498,7 +501,7 @@ export function useDeskRun({
       return false;
     } finally {
       busy.current = false;
-      setStarting(false);
+      asked.done();
     }
   };
 

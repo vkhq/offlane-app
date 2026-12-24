@@ -12,7 +12,7 @@ import type { StartAfresh } from '../../renderer/freshPage';
 import type { Tool } from '../../renderer/toolkit/types';
 import type { PagePlace } from '../../renderer/tabState';
 import type { Tab } from '../../renderer/components/tabs';
-import { page, quiet, view } from './toolPages';
+import { type ToolPageHere, page, quiet, view } from './toolPages';
 import { type FakeElement, FakeEvent } from './fakeEventPage';
 
 const require = createRequire(import.meta.filename);
@@ -98,8 +98,22 @@ Object.assign(list, {
   featuredTools: [],
   preloadPages() {},
   configOf: async () => null,
-  pageOf: () => ProbePage,
+  pageOf: (tool: Tool) => real.get(tool.id) ?? ProbePage,
 });
+
+/** The app's own pages put beside the small ones, by tool. */
+const real = new Map<string, unknown>();
+export function withPage({ tool, Page }: ToolPageHere) {
+  // Without the toolkits and the program it needs, which aren't here.
+  tools.push({
+    ...tool,
+    icon: () => null,
+    requires: [],
+    needs: [],
+    enabledBy: undefined,
+  } as unknown as Tool);
+  real.set(tool.id, Page);
+}
 
 const {
   OpenSeededContext,

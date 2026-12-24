@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { ToolJob } from 'offlane-core/shared/tools';
+import type { SessionStatus } from 'offlane-core/shared/types';
 import { liveStore } from '../liveStore';
 
 // Ids of the tool jobs there are now, and whether the first full list has
@@ -49,6 +50,20 @@ const jobs = liveStore<ToolJob[]>([], (set) => {
 
 /** Every job of every tool, newest first. */
 export const useAllJobs = () => useSyncExternalStore(jobs.subscribe, jobs.get);
+
+/** How each of the runs `ids` still listed stands, for History; one not yet
+ *  heard of has only just started. */
+export function runStatuses(ids: string[]): Record<string, SessionStatus> {
+  return Object.fromEntries(
+    ids
+      .filter((id) => !isToolJobGone(id))
+      .map((id) => {
+        const job = jobs.get().find((candidate) => candidate.id === id);
+        const status = job?.status ?? 'running';
+        return [id, status === 'queued' ? 'running' : status];
+      }),
+  );
+}
 
 /** The jobs of one tool, newest first. */
 export const useToolJobs = (toolId: string) =>

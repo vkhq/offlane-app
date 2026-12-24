@@ -33,7 +33,7 @@ import { StageContext, type Step, type StepInput, useSteps } from './steps';
 import { useOpenInTab } from './NextSteps';
 import { type StepHold, autorunNow } from './stepHold';
 import { iconButton, smallButton } from './styles';
-import { SECRET_KEY, useTabState } from '../tabState';
+import { SECRET_KEY, useTabRequest, useTabState } from '../tabState';
 import { withTickets } from './useToolForm';
 import { countedFiles, keptInputs } from './verbs';
 
@@ -110,8 +110,10 @@ function StepCard({ step }: { step: Step }) {
   const allJobs = useAllJobs();
   const strip = useStripItems(step.inputs);
   const [config, setConfig] = useState<StandardTool<Options> | null>();
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  // Kept with the tab, so a run asked for as it is left is still under way,
+  // or says why it couldn't start, as it comes back.
+  const [notice, setNotice] = useTabState(`view:step-notice:${step.id}`, '');
+  const [busy, ask] = useTabRequest(`step:${step.id}`);
   const [hints, setHints] = useState<OptionHints>({});
   // What its tool knows of its inputs themselves, once its form is there
   // (see StepHolder): null until it has said.
@@ -247,7 +249,7 @@ function StepCard({ step }: { step: Step }) {
       again?.runs,
     );
     const inputs = again?.inputs ?? keptInputs(chosen, leftOut);
-    setBusy(true);
+    const asked = ask();
     setNotice('');
     try {
       const jobs = await window.tools.run(tool.id, {
@@ -272,7 +274,7 @@ function StepCard({ step }: { step: Step }) {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     } finally {
-      setBusy(false);
+      asked.done();
     }
   };
 

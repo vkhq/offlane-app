@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 
 import { parseValues } from 'offlane-core/shared/tools';
 import type {
@@ -25,9 +25,11 @@ import {
   summarizeOptions,
   useSession,
   isDownloadGone,
+  downloadsNow,
   noteDownloads,
   useDownloads,
   useCanvas,
+  useTabRequest,
   useTabState,
   useSavesTo,
   useEngineOffers,
@@ -54,7 +56,10 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
   const [link, setLink] = useTabState('link', '');
   const [notice, setNotice] = useTabState('notice', '');
   /** Set when the site only shows the link to signed-in people. */
-  const [signIn, setSignIn] = useState<SignInNeed | null>(null);
+  const [signIn, setSignIn] = useTabState<SignInNeed | null>(
+    'view:sign-in',
+    null,
+  );
   /** The last lookup's result, for the link as it stands. */
   const [found, setFound] = useTabState<Found | null>('found', null);
   const [saved, setSaved] = useTabState<Record<string, unknown>>('values', {});
@@ -69,7 +74,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     null,
   );
   /** While a link is being looked up or queued. */
-  const [busy, setBusy] = useState(false);
+  const [busy, ask] = useTabRequest('link');
   const started = own.length > 0;
   const ownJobs = useDownloads().filter((job) => own.includes(job.id));
   // How each download stands, for History; one not yet heard of has only
@@ -80,24 +85,15 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
   useEffect(() => {
     if (kept.length !== own.length) setOwn(kept);
   });
-  const runs: Record<string, SessionStatus> = Object.fromEntries(
-    kept.map((id) => {
-      const job = ownJobs.find((candidate) => candidate.id === id);
-      return [id, job ? sessionStatusOf(job.status) : 'running'];
-    }),
-  );
+  const runs = downloadStatuses(own);
   const finished =
     started &&
     ownJobs.length > 0 &&
     ownJobs.every((job) => job.status === 'completed');
 
-  // Built in two steps: the Download choice decides which other choices
-  // there are. parseValues drops a saved choice this link does not offer.
-  const download = found
-    ? String(parseValues(optionsFor(found, 'Video').options, saved).download)
-    : 'Video';
-  const lookup = found && optionsFor(found, download);
-  const values = lookup && parseValues(lookup.options, saved);
+  const chosen = found && choicesFor(found, saved);
+  const lookup = chosen && chosen.lookup;
+  const values = chosen && chosen.values;
   // Where the downloads will be saved, said by the button before they
   // start: a download is no tool's run, so the core answers as for a link.
   const savesTo = useSavesTo(
@@ -114,30 +110,33 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
   // as its options are chosen and it is downloaded.
   const session = useSession(
     tool.id,
-    () =>
-      found && lookup && values
-        ? {
-            title: found.title || found.url,
-            summary: [
-              found.kind === 'playlist' ? 'Playlist' : null,
-              ...summarizeOptions(lookup.options, values),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            thumbnail: thumbnailOf(found) ?? thumbnail,
-            duration:
-              found.kind === 'video' && !found.isLive ? found.duration : null,
-            // The downloaded file's own shape, once there is one; till
-            // then what the site said.
-            aspect:
-              ownJobs.find((job) => job.aspect)?.aspect ??
-              (found.kind === 'video' ? found.aspectRatio : null),
-            jobs: runs,
-            doing: 'Downloading',
-            done: 'Downloaded',
-            playlist: found.kind === 'playlist' ? found.entries.length : null,
-          }
-        : null,
+    (held) => {
+      const found = held<Found | null>('found', null);
+      if (!found) return null;
+      const { lookup, values } = choicesFor(found, held('values', {}));
+      const own = held<string[]>('jobs', []);
+      return {
+        title: found.title || found.url,
+        summary: [
+          found.kind === 'playlist' ? 'Playlist' : null,
+          ...summarizeOptions(lookup.options, values),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        thumbnail: thumbnailOf(found) ?? held<string | null>('thumbnail', null),
+        duration:
+          found.kind === 'video' && !found.isLive ? found.duration : null,
+        // The downloaded file's own shape, once there is one; till then
+        // what the site said.
+        aspect:
+          downloadsNow().find((job) => own.includes(job.id) && job.aspect)
+            ?.aspect ?? (found.kind === 'video' ? found.aspectRatio : null),
+        jobs: downloadStatuses(own),
+        doing: 'Downloading',
+        done: 'Downloaded',
+        playlist: found.kind === 'playlist' ? found.entries.length : null,
+      };
+    },
     Object.values(runs).join(),
   );
 
@@ -169,10 +168,12 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
   const lookUp = async (value = link) => {
     const url = toLink(value);
     if (!url) return setNotice(invalidLink);
-    setBusy(true);
+    const asked = ask();
     setNotice('');
     try {
       const answer = await window.downloader.probe(url);
+      // Looked up again meanwhile: only the later answer counts.
+      if (!asked.latest()) return;
       if (!answer.ok) {
         // A site that wants a sign-in gets the offer to use the browser's.
         const need = signInNeed(answer.error, url);
@@ -192,10 +193,11 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
       session.record();
       showOptions();
     } catch (error) {
+      if (!asked.latest()) return;
       setSignIn(null);
       setNotice(error instanceof Error ? error.message : String(error));
     } finally {
-      setBusy(false);
+      asked.done();
     }
   };
 
@@ -212,7 +214,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
   });
 
   const enqueue = async () => {
-    if (!found || !lookup || !values) return;
+    if (!found || !lookup || !values || busy) return;
     // Best, or "Best available" when there is nothing to choose, has no
     // height of its own.
     const height = lookup.heights[String(values.quality)];
@@ -225,7 +227,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     const subtitles = values.subtitles === true;
     const subtitleTrack = lookup.subtitleTracks[String(values.subtitleTrack)];
     const audioLanguage = lookup.audioTracks[String(values.audioTrack)];
-    setBusy(true);
+    const asked = ask();
     setNotice('');
     try {
       const requests =
@@ -264,7 +266,7 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     } finally {
-      setBusy(false);
+      asked.done();
     }
   };
 
@@ -300,15 +302,17 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
           onChange={(value) => {
             // A different link is a new session, from its own lookup on,
             // with none of the choices made for the last one.
-            session.reset();
-            setThumbnail(null);
-            setLink(value);
-            setFound(null);
-            setSaved({});
-            setUnticked([]);
-            setNotice('');
-            setSignIn(null);
-            setOwn([]);
+            session.renew({
+              link: value,
+              thumbnail: null,
+              found: null,
+              values: {},
+              unticked: [],
+              notice: '',
+              'view:sign-in': null,
+              'view:asked:link': null,
+              jobs: [],
+            });
           }}
           onSubmit={() => {
             // Return downloads once looked up, and only once.
@@ -406,6 +410,30 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
         thumbnail={found ? thumbnailOf(found) : undefined}
       />
     </ToolLayout>
+  );
+}
+
+/** The choices `found` offers, and what is chosen of them. Built in two
+ *  steps: the Download choice decides which other choices there are.
+ *  parseValues drops a saved choice this link does not offer. */
+function choicesFor(found: Found, saved: Record<string, unknown>) {
+  const download = String(
+    parseValues(optionsFor(found, 'Video').options, saved).download,
+  );
+  const lookup = optionsFor(found, download);
+  return { lookup, values: parseValues(lookup.options, saved) };
+}
+
+/** How each of the downloads `ids` still listed stands, for History; one
+ *  not yet heard of has only just started. */
+function downloadStatuses(ids: string[]): Record<string, SessionStatus> {
+  return Object.fromEntries(
+    ids
+      .filter((id) => !isDownloadGone(id))
+      .map((id) => {
+        const job = downloadsNow().find((candidate) => candidate.id === id);
+        return [id, job ? sessionStatusOf(job.status) : 'running'];
+      }),
   );
 }
 

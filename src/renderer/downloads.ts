@@ -50,6 +50,9 @@ const jobs = liveStore<Job[]>([], (set) => {
 export const useDownloads = () =>
   useSyncExternalStore(jobs.subscribe, jobs.get);
 
+/** The same, for what isn't drawn. */
+export const downloadsNow = jobs.get;
+
 /** A file's size as every page of Offlane says it: "259 KB", "4.2 MB". A
  *  kilobyte is 1000 bytes, as Finder counts them and as the launcher and
  *  its list of captures say sizes, so one file has one size everywhere. */

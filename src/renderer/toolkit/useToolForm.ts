@@ -13,6 +13,7 @@ import {
   startingValues,
 } from 'offlane-core/shared/toolSettings';
 import { rememberedFor } from '../rememberedSettings';
+import type { Held } from '../sessions';
 import { SECRET_KEY, useTabState } from '../tabState';
 
 /**
@@ -53,11 +54,7 @@ export function useToolForm<O extends Options>(options: O, toolId?: string) {
   useEffect(() => {
     if (clean !== saved) setSaved(clean);
   }, [clean, saved, setSaved]);
-  const values = startingValues(
-    options,
-    { ...clean, ...withoutStale(secrets, secretKeys(options)) },
-    undefined,
-  );
+  const values = valuesOf(options, clean, secrets);
   // Whether any option was changed by hand: a tab with one isn't empty, so
   // opening the tool again doesn't reuse it (see tabWork.ts).
   const [edited, setEdited] = useTabState('edited', false);
@@ -96,6 +93,25 @@ export function useToolForm<O extends Options>(options: O, toolId?: string) {
   };
   return [values as OptionValues<O>, setValue, reset, fit, startAgain] as const;
 }
+
+const valuesOf = <O extends Options>(
+  options: O,
+  clean: Record<string, SettingValue>,
+  secrets: Record<string, SettingValue>,
+) =>
+  startingValues(
+    options,
+    { ...clean, ...withoutStale(secrets, secretKeys(options)) },
+    undefined,
+  );
+
+/** The option values a page holds, drawn or not. */
+export const heldValues = <O extends Options>(options: O, held: Held) =>
+  valuesOf(
+    options,
+    withoutSecrets(options, held('values', {})),
+    held(`${SECRET_KEY}values`, {}),
+  ) as OptionValues<O>;
 
 /** Of `secrets`, only those under keys that still hold a password. */
 function withoutStale(

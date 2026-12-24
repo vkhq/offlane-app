@@ -7,7 +7,7 @@ import type { DeskItem } from './useDocuments';
 
 /** Only files: a link a tool page was given elsewhere isn't one a Desk can
  *  open. */
-const filesOf = (items: readonly Item[]) =>
+export const filesOf = (items: readonly Item[]) =>
   items.filter((item): item is DeskItem => typeof item !== 'string');
 
 /** Whether two are the same file: the very one, or one of its name and size
