@@ -1014,7 +1014,12 @@ export function startLauncher(deps: LauncherDeps): Launcher {
     inUse: () =>
       panel !== null &&
       panel.isVisible() &&
-      (!panel.isKeptOpen() || panel.window.isFocused()),
+      (!panel.isKeptOpen() ||
+        panel.window.isFocused() ||
+        // Its own menu, or a file being chosen over it, has the keyboard,
+        // and gives it back as it closes.
+        choosing ||
+        panel.window.getChildWindows().length > 0),
     take: (files) =>
       takeFiles(files, {
         panel: panel ? current : null,
