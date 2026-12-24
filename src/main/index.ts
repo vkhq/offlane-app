@@ -245,6 +245,7 @@ import {
   parseDeepLink,
   URL_SCHEME,
 } from './deepLink';
+import { dockDoes } from './dockIcon';
 import { DockProgress, underWay } from './dockProgress';
 import { AppLookKeeper } from './appLook';
 import { canSetAppearance } from './launcher/screen/appearance';
@@ -1258,6 +1259,9 @@ pageIpc.on(APP_IPC.saving, (_event, saving: unknown) => {
  *  until a window opens again. */
 let windowsPutAway = false;
 
+/** Whether the Dock icon is to go once the launcher in use is let go of. */
+let dockWaits = false;
+
 /** Whether the main window closes once its page has saved (see pageSaves). */
 let closeWaits = false;
 
@@ -1281,13 +1285,21 @@ const wantedWindow = (): BrowserWindow | null => {
  * launcher and the menu bar icon run. A window closed some other way keeps
  * it when the launcher couldn't be opened (turned off, or its hotkey
  * taken); ⌘Q takes it away always, as Offlane can be opened again from the
- * Finder, Spotlight or the menu bar icon.
+ * Finder, Spotlight or the menu bar icon. A launcher in use keeps it until
+ * it closes (see dockIcon.ts).
  */
 const updateDock = (): void => {
   if (process.platform !== 'darwin' || hidden || quitting) return;
-  if (!mainWindow && (windowsPutAway || launcher?.reachable())) {
+  const does = dockDoes({
+    window: mainWindow !== null,
+    putAway: windowsPutAway,
+    reachable: launcher?.reachable() ?? false,
+    launcherInUse: launcher?.inUse() ?? false,
+  });
+  dockWaits = does === 'wait';
+  if (does === 'hide') {
     app.dock?.hide();
-  } else if (!app.dock?.isVisible()) {
+  } else if (does === 'show' && !app.dock?.isVisible()) {
     void app.dock?.show().then(() => {
       // macOS goes back to the app's own icon.
       if (devIcon) app.dock?.setIcon(devIcon);
@@ -2699,6 +2711,9 @@ const appReady = app.whenReady().then(async () => {
         // Window › Show Launcher says whether there is a panel to show,
         // and its hotkey.
         changed: updateAppMenu,
+        letGo: () => {
+          if (dockWaits) updateDock();
+        },
         // The folder rules at work, asked for as the menu bar's menu opens.
         folderRules: {
           menu: async () => {

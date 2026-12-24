@@ -195,6 +195,9 @@ export interface LauncherDeps {
   /** Told when whether the panel can be shown, or the hotkey that shows
    *  it, may have changed: the app's own menu says both. */
   changed?: () => void;
+  /** Told once the panel has hidden, or lost the keyboard: the Dock icon
+   *  waits for that. */
+  letGo?: () => void;
   /** The cold start's trace, for the points the screen passes: the core
    *  turning the launcher on, the panel made, its page loaded, a show
    *  asked for and the first one carried out. */
@@ -221,6 +224,9 @@ export interface Launcher {
   /** Whether its panel shows and has the keyboard, so a key pressed now
    *  was pressed in it. */
   focused: () => boolean;
+  /** Whether its panel shows and would hide if the app lost the keyboard,
+   *  or has the keyboard: one kept open behind other work isn't in use. */
+  inUse: () => boolean;
   /** Shows its panel holding these files, or, stood down, asks the core to
    *  show the native launcher's; whether one took them. Rejects when the
    *  core couldn't be asked. */
@@ -825,6 +831,11 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       made.window.on('show', () => deps.captureCards?.panelOpen?.(true));
       made.window.on('hide', () => deps.captureCards?.panelOpen?.(false));
       made.window.on('closed', () => deps.captureCards?.panelOpen?.(false));
+      // Told a turn later, when the panel says how it now stands.
+      const letGo = () => setImmediate(() => deps.letGo?.());
+      made.window.on('hide', letGo);
+      made.window.on('blur', letGo);
+      made.window.on('closed', letGo);
       if (deps.startTrace) {
         made.window.webContents.once('did-finish-load', () =>
           deps.startTrace?.mark('pageLoaded'),
@@ -1000,6 +1011,10 @@ export function startLauncher(deps: LauncherDeps): Launcher {
       !panel.window.isDestroyed() &&
       panel.window.isVisible() &&
       panel.window.isFocused(),
+    inUse: () =>
+      panel !== null &&
+      panel.isVisible() &&
+      (!panel.isKeptOpen() || panel.window.isFocused()),
     take: (files) =>
       takeFiles(files, {
         panel: panel ? current : null,
