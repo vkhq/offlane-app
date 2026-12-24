@@ -35,6 +35,9 @@ interface Window {
     setCanvasShown: (shown: boolean) => void;
     /** Tells main whether there is something still to save to History. */
     setSaving: (saving: boolean) => void;
+    /** Told when the window is to close and waits for the page to save.
+     *  Returns an unsubscribe. */
+    onSaveNow: (cb: () => void) => () => void;
     /** Shows a native menu at the pointer; resolves to the chosen id. */
     contextMenu: (lines: MenuLine[]) => Promise<string | null>;
     /** Opens pages picked in the launcher (`path`): a tool in a new tab,

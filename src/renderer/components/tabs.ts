@@ -10,7 +10,8 @@ import {
   seedTab,
   snapshotTab,
 } from '../tabState';
-import { saveTabNow } from '../sessions';
+import { keepDrafts } from '../drafts';
+import { saveAllNow, saveTabNow } from '../sessions';
 import { tools } from '../tools';
 import { pages } from './Sidebar';
 import { isEmptyPage, reusableTab, tabHolding } from './tabWork';
@@ -348,6 +349,13 @@ export function useTabs() {
     () => flushSync(() => redraw((count) => count + 1)),
     [],
   );
+  /** Has the page showing take what is typed in a field of it, and draws
+   *  that, before another page is shown in its place. */
+  const keepTyped = useCallback(() => {
+    if (keepDrafts()) drawNow();
+  }, [drawNow]);
+  // The window is to close, and waits for this.
+  useEffect(() => window.app.onSaveNow(() => saveAllNow(drawNow)), [drawNow]);
 
   useEffect(() => saveTabs(state), [state]);
 
@@ -362,8 +370,11 @@ export function useTabs() {
 
   /** Opens a page, in the active tab or the one it belongs in (see `follow`). */
   const go = useCallback(
-    (to: string) => change((current) => follow(current, to)),
-    [change],
+    (to: string) => {
+      keepTyped();
+      change((current) => follow(current, to));
+    },
+    [change, keepTyped],
   );
 
   // The page showing, for it to change its own tab by, now or later. Its
@@ -410,6 +421,7 @@ export function useTabs() {
       },
       go: (to, values) => {
         if (!ownTab()) return;
+        if (latest.current.activeId === tabId) keepTyped();
         if (values) {
           clearTabPage(tabId, pagePath(to));
           seedTab(tabId, pagePath(to), values);
@@ -417,11 +429,12 @@ export function useTabs() {
         change((current) => follow(current, to, tabId));
       },
     };
-  }, [tabId, at, reloads, page, change]);
+  }, [tabId, at, reloads, page, change, keepTyped]);
 
   /** Moves back (-1) or forward (1) through the active tab's history. */
   const step = useCallback(
     (delta: number) => {
+      keepTyped();
       change((current) => ({
         ...current,
         tabs: current.tabs.map((tab) =>
@@ -437,7 +450,7 @@ export function useTabs() {
         ),
       }));
     },
-    [change],
+    [change, keepTyped],
   );
 
   /**
@@ -446,9 +459,10 @@ export function useTabs() {
    */
   const open = useCallback(
     (to: string, background = false, afterId?: string) => {
+      if (!background) keepTyped();
       change((current) => openIn(current, to, background, afterId));
     },
-    [change],
+    [change, keepTyped],
   );
 
   /**
@@ -467,6 +481,7 @@ export function useTabs() {
       { holding = false }: { holding?: boolean } = {},
     ) => {
       if (!isPage(to)) return;
+      keepTyped();
       const held = holding ? tabHoldingAt(latest.current, to, values) : null;
       if (held) {
         change((current) => ({ ...current, activeId: held }));
@@ -497,7 +512,7 @@ export function useTabs() {
         activeId: tab.id,
       }));
     },
-    [change],
+    [change, keepTyped],
   );
 
   /**
@@ -507,18 +522,20 @@ export function useTabs() {
    */
   const openTool = useCallback(
     (to: string, background = false) => {
+      if (!background) keepTyped();
       change((current) => {
         const reuse = emptyTabAt(current, to);
         if (!reuse) return openIn(current, to, background);
         return background ? current : { ...current, activeId: reuse };
       });
     },
-    [change],
+    [change, keepTyped],
   );
 
   /** A copy of the tab, history and all, opened and shown just after it. */
   const duplicate = useCallback(
     (id: string) => {
+      keepTyped();
       change((current) => {
         const source = current.tabs.find((tab) => tab.id === id);
         if (!source || source.id === homeId) return current;
@@ -534,7 +551,7 @@ export function useTabs() {
         };
       });
     },
-    [change],
+    [change, keepTyped],
   );
 
   /**
@@ -544,6 +561,7 @@ export function useTabs() {
    */
   const reload = useCallback(
     (id: string) => {
+      keepTyped();
       drawNow();
       forget(id);
       change((current) => ({
@@ -553,7 +571,7 @@ export function useTabs() {
         ),
       }));
     },
-    [change, drawNow],
+    [change, drawNow, keepTyped],
   );
 
   /**
@@ -634,13 +652,15 @@ export function useTabs() {
   );
 
   const select = useCallback(
-    (id: string) =>
+    (id: string) => {
+      keepTyped();
       change((current) =>
         current.tabs.some((tab) => tab.id === id)
           ? { ...current, activeId: id }
           : current,
-      ),
-    [change],
+      );
+    },
+    [change, keepTyped],
   );
 
   /**
@@ -661,6 +681,7 @@ export function useTabs() {
    * them.
    */
   const reopen = useCallback(() => {
+    keepTyped();
     change((current) => {
       const last = current.closed[current.closed.length - 1];
       if (!last) return current;
@@ -677,7 +698,7 @@ export function useTabs() {
         closed: current.closed.slice(0, -1),
       };
     });
-  }, [change]);
+  }, [change, keepTyped]);
 
   return {
     tabs: state.tabs,
@@ -685,6 +706,7 @@ export function useTabs() {
     /** The page of the active tab. */
     path,
     place,
+    keepTyped,
     go,
     step,
     open,

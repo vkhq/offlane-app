@@ -27,6 +27,7 @@ import {
   useDeskBoard,
   useDeskRun,
   useDocuments,
+  useDraft,
   useTabState,
   useThumbHeight,
   withStep,
@@ -82,6 +83,13 @@ function PdfToImages({ tool }: ToolPageProps) {
   });
   // What is being typed in the range field, until it is left.
   const [typing, setTyping] = useState<string | null>(null);
+  const keepTyped = (text: string) => {
+    setTyping(null);
+    setPages(text.trim());
+  };
+  useDraft(typing !== null && typing.trim() !== pages, () =>
+    keepTyped(typing ?? ''),
+  );
 
   const doc = readyDocs(documents.docs)[0] ?? null;
   const info = doc?.info ?? null;
@@ -193,10 +201,7 @@ function PdfToImages({ tool }: ToolPageProps) {
           <PagesField
             value={typing ?? pages}
             onType={setTyping}
-            onDone={(text) => {
-              setTyping(null);
-              setPages(text.trim());
-            }}
+            onDone={keepTyped}
             problem={problem}
             chosen={chosen.length}
             all={context.count}

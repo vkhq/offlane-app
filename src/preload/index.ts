@@ -185,6 +185,13 @@ contextBridge.exposeInMainWorld('app', {
   quit: () => ipcRenderer.send('quit'),
   setCanvasShown: (shown: boolean) => ipcRenderer.send('canvas-shown', shown),
   setSaving: (saving: boolean) => ipcRenderer.send('page-saving', saving),
+  /** Calls `cb` when the window is to close and waits for what the page
+   *  has yet to save. Returns an unsubscribe. */
+  onSaveNow: (cb: () => void): (() => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('save-now', listener);
+    return () => void ipcRenderer.removeListener('save-now', listener);
+  },
   version: (): Promise<string> => ipcRenderer.invoke('app-version'),
   /** The commit the app was built from, shortened, or '' when the build
    *  wrote none. Anything else main answered is taken as none. */

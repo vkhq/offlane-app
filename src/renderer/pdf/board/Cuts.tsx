@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { framesOf, partFirsts } from '../../../shared/pdf/parts';
+import { useDraft } from '../../drafts';
 import type { BoardView } from './Board';
 
 /** Each part's tint: its frame and its name's label. Parts take them in
@@ -159,6 +160,7 @@ function NameField({
     done.current = true;
     onDone(typed);
   };
+  useDraft(value.trim() !== name, () => finish(value.trim()));
   useEffect(() => {
     field.current?.focus();
     field.current?.select();

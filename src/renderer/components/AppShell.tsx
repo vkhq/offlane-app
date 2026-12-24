@@ -310,6 +310,7 @@ export function AppShell({ tabbed }: { tabbed: ReturnType<typeof useTabs> }) {
     tabs,
     activeId,
     place,
+    keepTyped,
     go,
     step,
     open,
@@ -349,7 +350,7 @@ export function AppShell({ tabbed }: { tabbed: ReturnType<typeof useTabs> }) {
   } | null>(null);
   /** Closes the tabs `ids` at once, or asks first, once, if any is at work
    *  or holds changes not yet saved. */
-  const guard = (ids: string[], close: () => void) => {
+  const closeOrAsk = (ids: string[], close: () => void) => {
     const working = ids.flatMap((id) => busy.get(id) ?? []);
     const changed = ids.flatMap((id) => unsaved.get(id) ?? []);
     const asking = ids.filter((id) => busy.has(id) || unsaved.has(id));
@@ -362,6 +363,14 @@ export function AppShell({ tabbed }: { tabbed: ReturnType<typeof useTabs> }) {
         close,
       });
     }
+  };
+  const latestAsk = useRef(closeOrAsk);
+  latestAsk.current = closeOrAsk;
+  /** The same, once what is typed in a field is taken: that may be a
+   *  change to ask about too, known when it has been drawn. */
+  const guard = (ids: string[], close: () => void) => {
+    keepTyped();
+    latestAsk.current(ids, close);
   };
   const close = (id: string) => guard([id], () => closeNow(id));
   const unpinned = (list: Tab[]) =>

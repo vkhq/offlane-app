@@ -35,6 +35,7 @@ import {
 } from './engines';
 import { barStep } from './runKeys';
 import { useCoreAway } from '../coreState';
+import { useDraft } from '../drafts';
 import { SelectMenu } from './SelectMenu';
 import { SavesToLine } from './SavesTo';
 
@@ -777,16 +778,13 @@ function TimeField({
     if (parsed !== null) change.current(parsed);
     return parsed;
   };
+  const invalid = typed !== null && parseClock(typed) === null;
   // A press outside closes the menu before the field hears it is left:
   // what was typed is kept then too.
-  useEffect(
-    () => () => {
-      commit();
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-  const invalid = typed !== null && parseClock(typed) === null;
+  useDraft(typed !== null && !invalid && typed !== clock(seconds), () => {
+    const parsed = commit();
+    if (parsed !== null) type(clock(parsed));
+  });
   return (
     <input
       type="text"

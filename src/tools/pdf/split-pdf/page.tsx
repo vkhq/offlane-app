@@ -34,6 +34,7 @@ import {
   useDeskBoard,
   useDeskRun,
   useDocuments,
+  useDraft,
   useTabState,
   useThumbHeight,
 } from '../../ui';
@@ -729,6 +730,7 @@ function PartRow({
     }
     if (value.trim() !== name) onRename(part, value.trim());
   };
+  useDraft(typing && value.trim() !== name, keep);
   return (
     <li className="flex items-center gap-2">
       <span
@@ -745,7 +747,11 @@ function PartRow({
             setValue(name);
             setTyping(true);
           }}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            // Typed on in, once what was there has been kept.
+            setTyping(true);
+          }}
           onBlur={keep}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();

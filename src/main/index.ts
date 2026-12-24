@@ -1250,7 +1250,11 @@ pageIpc.on(APP_IPC.canvasShown, (_event, shown: unknown) => {
 
 /** What the main window's page has yet to save to History, which closing
  *  the window and quitting wait for. */
-const pageSaves = new PageSaves();
+const pageSaves = new PageSaves(() => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(APP_IPC.saveNow);
+  }
+});
 pageIpc.on(APP_IPC.saving, (_event, saving: unknown) => {
   pageSaves.set(saving === true);
 });

@@ -6,6 +6,7 @@ import {
   MOST_TEXT,
   type Point,
 } from 'offlane-core/shared/images/markup';
+import { useDraft } from '../../ui';
 
 /**
  * Where text is typed on the picture: at the place it will be drawn, in
@@ -39,6 +40,7 @@ export function TextField({
     done.current = true;
     onDone(value);
   };
+  useDraft(text !== initial, () => finish(text));
   useEffect(() => {
     field.current?.focus();
     field.current?.select();

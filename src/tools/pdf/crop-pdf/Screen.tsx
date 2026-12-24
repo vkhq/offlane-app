@@ -34,6 +34,7 @@ import {
   smallButton,
   useDeskRun,
   useDocuments,
+  useDraft,
   useTabState,
 } from '../../pdfParts';
 import { Stack } from './Stack';
@@ -516,14 +517,17 @@ function MarginField({
   useEffect(() => {
     setDraft(null);
   }, [value]);
+  const read =
+    draft === null || draft.trim() === ''
+      ? Number.NaN
+      : Number(draft.replace(',', '.'));
+  const usable = Number.isFinite(read) && read >= 0;
   const commit = () => {
     if (draft === null) return;
-    const read = Number(draft.replace(',', '.'));
     setDraft(null);
-    if (draft.trim() !== '' && Number.isFinite(read) && read >= 0) {
-      onCommit(read);
-    }
+    if (usable) onCommit(read);
   };
+  useDraft(usable && read !== value, commit);
   return (
     <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
       {label}

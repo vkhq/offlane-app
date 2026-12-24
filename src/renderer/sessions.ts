@@ -32,6 +32,7 @@ import {
   useTabState,
   writeTabValue,
 } from './tabState';
+import { dropDrafts, hasDrafts, keepDrafts, onDrafts } from './drafts';
 import { NO_PICTURE, showsPicture } from '../shared/pictureFiles';
 
 /**
@@ -91,13 +92,36 @@ const waiting = new Map<() => Promise<void>, string>();
 const beingSaved = new Map<string, { state: Promise<string> }>();
 
 /** Tells main whether anything is still to be saved, so the window isn't
- *  closed on it (see main/pageSaves.ts). */
+ *  closed on it (see main/pageSaves.ts): a change, or something typed in a
+ *  field that hasn't taken it yet. */
 let told = false;
+/** Drafts are being taken: what they change is about to wait to be saved,
+ *  so main isn't told there is nothing in between. */
+let taking = false;
 function tellSaving() {
-  const saving = waiting.size > 0 || beingSaved.size > 0;
+  const saving =
+    taking || hasDrafts() || waiting.size > 0 || beingSaved.size > 0;
   if (saving === told) return;
   told = saving;
   window.app.setSaving(saving);
+}
+onDrafts(tellSaving);
+
+/**
+ * Saves at once all there is to save, as main asks when the window is to
+ * close: what is typed in a field is taken first, and drawn by `draw`, so
+ * a page whose first change that is starts its session.
+ */
+export function saveAllNow(draw: () => void) {
+  taking = true;
+  try {
+    if (keepDrafts()) draw();
+    for (const save of waiting.keys()) void save();
+  } finally {
+    dropDrafts();
+    taking = false;
+    tellSaving();
+  }
 }
 
 /** Saves now what the tab's page has yet to save, before what the tab holds

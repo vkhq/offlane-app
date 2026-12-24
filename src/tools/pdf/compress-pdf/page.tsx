@@ -39,6 +39,7 @@ import {
   styles,
   useDeskRun,
   useDocuments,
+  useDraft,
   useTabState,
   withSizes,
   withStep,
@@ -198,6 +199,13 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
     setChosen(Math.min(Math.max(0, to), pages.length - 1));
   };
 
+  const wanted = Number.parseInt(typed ?? '', 10);
+  const leave = () => {
+    if (Number.isFinite(wanted)) go(wanted - 1);
+    else setTyped(null);
+  };
+  useDraft(Number.isFinite(wanted) && wanted !== page + 1, leave);
+
   return (
     <div className="h-full overflow-auto">
       <div className="flex min-h-full min-w-fit flex-col items-center gap-3 px-6 py-4">
@@ -224,11 +232,7 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
                 event.currentTarget.blur();
               }
             }}
-            onBlur={() => {
-              const number = Number.parseInt(typed ?? '', 10);
-              if (Number.isFinite(number)) go(number - 1);
-              else setTyped(null);
-            }}
+            onBlur={leave}
             className="h-6 w-10 rounded-md bg-field text-center text-[12px] text-ink tabular-nums outline-none focus:ring-3 focus:ring-accent"
           />
           <span className="tabular-nums">of {pages.length}</span>

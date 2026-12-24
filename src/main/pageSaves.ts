@@ -28,9 +28,12 @@ export class PageSaves {
   #held = false;
   #wait: Promise<void> | null = null;
   #settled: (() => void) | null = null;
+  readonly #ask: () => void;
   readonly #within: number;
 
-  constructor(within = SAVES_WITHIN_MS) {
+  /** `ask` tells the page it is waited for, so it saves at once. */
+  constructor(ask: () => void = () => {}, within = SAVES_WITHIN_MS) {
+    this.#ask = ask;
     this.#within = within;
   }
 
@@ -45,7 +48,8 @@ export class PageSaves {
    *  which it isn't waited for again until it has saved. */
   settled(): Promise<void> {
     if (!this.#held) return Promise.resolve();
-    this.#wait ??= new Promise<void>((resolve) => {
+    if (this.#wait) return this.#wait;
+    this.#wait = new Promise<void>((resolve) => {
       const done = () => {
         clearTimeout(late);
         this.#held = false;
@@ -56,6 +60,7 @@ export class PageSaves {
       const late = setTimeout(done, this.#within);
       this.#settled = done;
     });
+    this.#ask();
     return this.#wait;
   }
 

@@ -21,6 +21,7 @@ import {
   styles,
   type ToolEditorProps,
   Undo2,
+  useDraft,
   useEditorPlayback,
   useEditorVideo,
   type Loaded,
@@ -483,8 +484,12 @@ export function WordsEditor({
   const [fixSaid, setFixSaid] = useState('');
   const run = choice ? chosenRun(choice) : null;
   const one = run && run.from === run.to ? run.from : null;
+  /** The word being corrected: another can be chosen meanwhile, which what
+   *  is typed isn't for unless the person says so. */
+  const fixingOf = useRef<number | null>(null);
   const startFix = () => {
     if (one === null || locked) return;
+    fixingOf.current = one;
     setFixSaid('');
     setFixing(wordText(words, edits, one));
   };
@@ -504,6 +509,15 @@ export function WordsEditor({
     setFixing(null);
     grid.current?.focus();
   };
+  useDraft(
+    !locked &&
+      one !== null &&
+      one === fixingOf.current &&
+      fixing !== null &&
+      fixing.trim() !== wordText(words, edits, one) &&
+      !fixProblem(fixing),
+    finishFix,
+  );
 
   // Keys anywhere in the editor but a field: Undo, Redo, Find.
   const onEditorKey = (event: KeyboardEvent<HTMLDivElement>) => {

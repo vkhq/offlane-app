@@ -16,6 +16,7 @@ import {
   withMarks,
 } from 'offlane-core/shared/pdf/marking';
 import type { RangeContext } from 'offlane-core/shared/pdf/ranges';
+import { useDraft } from '../../drafts';
 import { useTabState } from '../../tabState';
 import { smallButton } from '../../toolkit/styles';
 import { PanelSection } from '../desk/Panel';
@@ -63,6 +64,13 @@ export function useMarking({
   const [pages, setPages] = useTabState('pages', '');
   // What is being typed in the range field, until it is left.
   const [typing, setTyping] = useState<string | null>(null);
+  const keepTyped = (text: string) => {
+    setTyping(null);
+    setPages(text.trim());
+  };
+  useDraft(typing !== null && typing.trim() !== pages, () =>
+    keepTyped(typing ?? ''),
+  );
 
   const kept = useMemo(
     () => markedBy(pages, context, ordered),
@@ -111,10 +119,7 @@ export function useMarking({
     field: {
       value: typing ?? pages,
       onType: setTyping,
-      onDone: (text) => {
-        setTyping(null);
-        setPages(text.trim());
-      },
+      onDone: keepTyped,
       problem: current.ok ? '' : current.message,
     },
   };

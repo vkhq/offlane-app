@@ -160,7 +160,8 @@ describe('what the core’s description offers', () => {
     // screen recording stands, which main hears and tells without the
     // capture's id; and so is macOS's appearance, which main reads and
     // tells the window itself; and so is the save folder as words, which
-    // main tells the window as it changes it.
+    // main tells the window as it changes it; and so is that the window is
+    // to close.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,
@@ -172,6 +173,7 @@ describe('what the core’s description offers', () => {
       RECORD_SCREEN_IPC.changed,
       APP_LOOK_IPC.changed,
       APP_IPC.saveFolderChanged,
+      APP_IPC.saveNow,
     ];
     assert.deepEqual(
       [...topics].sort(),

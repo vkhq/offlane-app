@@ -64,8 +64,20 @@ test('a quit asked for as the window waits to close isn’t lost', async () => {
   assert.deepEqual(asked, ['core', 'close', 'quit']);
 });
 
+test('the page is asked to save once, as it is first waited for', () => {
+  let asked = 0;
+  const saves = new PageSaves(() => asked++);
+  saves.hold(closing(), () => {});
+  assert.equal(asked, 0);
+  saves.set(true);
+  saves.hold(closing(), () => {});
+  saves.hold(closing(), () => {});
+  assert.equal(asked, 1);
+  saves.set(false);
+});
+
 test('a page that never answers is waited for only so long, once', async () => {
-  const saves = new PageSaves(20);
+  const saves = new PageSaves(undefined, 20);
   saves.set(true);
   await saves.settled();
   assert.equal(

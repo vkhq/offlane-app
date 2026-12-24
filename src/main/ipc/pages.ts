@@ -97,6 +97,9 @@ export const APP_IPC = {
   canvasShown: 'canvas-shown',
   /** page → main, one way: whether it has something to save to History. */
   saving: 'page-saving',
+  /** main → page: the window is to close, and waits for the page to save
+   *  what it has yet to. */
+  saveNow: 'save-now',
   version: 'app-version',
   /** The commit the app was built from, shortened; '' when not known. */
   commit: 'app-commit',
@@ -698,6 +701,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   // The save folder changed, from Preferences or the Offlane Folder pane:
   // the new one as words, never where it is.
   [APP_IPC.saveFolderChanged]: 'main',
+  // The window is to close: the page saves what it has yet to at once.
+  [APP_IPC.saveNow]: 'main',
   [IPC.jobUpdated]: 'main',
   [IPC.jobRemoved]: 'main',
   [IPC.playbackProgress]: 'main',
