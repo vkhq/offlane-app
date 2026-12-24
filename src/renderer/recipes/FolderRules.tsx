@@ -1,5 +1,7 @@
 import {
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   useCallback,
   useEffect,
   useId,
@@ -53,6 +55,7 @@ import { deleteRuleAsk } from '../components/askWords';
 import { ChevronLeft, FolderOpen, Plus } from '../components/icons';
 import { AskOver } from '../components/StopRunsDialog';
 import { focusRow } from '../focusRow';
+import { useTabRequest, useTabState } from '../tabState';
 import { rowAction } from './RecipeList';
 import { mainButton, quietButton } from './SaveRecipeSheet';
 
@@ -773,7 +776,13 @@ export function RuleLog({
 
 /** A rule being made: as it is now, and as it was kept (null for one not
  *  kept yet). */
-export type RuleEditing = { draft: PageDraft; kept: PageDraft | null };
+/** `at` tells one opened from the next, so an answer about it never lands
+ *  in another. */
+export type RuleEditing = {
+  at: string;
+  draft: PageDraft;
+  kept: PageDraft | null;
+};
 
 /**
  * The Folder Rules tab: the rules, each as a sentence; the editor, where a
@@ -789,13 +798,17 @@ export function FolderRulesTab({
   recipes: readonly RecipeSummary[];
   /** Kept with the tab by the page, so it is still there after switching. */
   editing: RuleEditing | null;
-  setEditing: (editing: RuleEditing | null) => void;
+  setEditing: Dispatch<SetStateAction<RuleEditing | null>>;
 }) {
   const [list, setList] = useState<PageRulesList | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  // Kept with the tab, as an answer may come once another tab is showing.
+  const [problem, setProblem] = useTabState<string | null>(
+    'view:rule-problem',
+    null,
+  );
+  const [done, setDone] = useTabState<string | null>('view:rule-done', null);
+  const [saving, askSave] = useTabRequest('save-rule');
   const [dry, setDry] = useState<{ key: string; answer: PageDryRun } | null>(
     null,
   );
@@ -873,7 +886,9 @@ export function FolderRulesTab({
   }, [key]);
 
   const open = (draft: PageDraft, kept: PageDraft | null) => {
-    setEditing({ draft, kept });
+    // What a save of the one before says is no longer wanted.
+    askSave().done();
+    setEditing({ at: crypto.randomUUID(), draft, kept });
     setProblem(null);
     setDone(null);
     setDry(null);
@@ -893,22 +908,31 @@ export function FolderRulesTab({
     if (!editing) return;
     const made = ruleOf({ ...editing.draft, on });
     if (!made) return;
-    setSaving(true);
+    const saved = askSave();
+    const { at } = editing;
     setProblem(null);
     setDone(null);
     try {
       const answer = await window.rules.save(made);
       if (!answer.ok) {
-        setProblem(answer.problem);
+        if (saved.latest()) setProblem(answer.problem);
         return;
       }
       const kept = draftOf(answer.rule);
-      setEditing({ draft: kept, kept });
+      setEditing((now) => {
+        if (now?.at !== at) return now;
+        // Changed while it was being saved: the changes stay, unsaved.
+        const draft =
+          now.draft === editing.draft
+            ? kept
+            : { ...now.draft, id: kept.id, on: kept.on };
+        return { at, draft, kept };
+      });
       reload();
     } catch (error) {
-      setProblem(wordsOf(error));
+      if (saved.latest()) setProblem(wordsOf(error));
     } finally {
-      setSaving(false);
+      saved.done();
     }
   };
 
@@ -924,7 +948,12 @@ export function FolderRulesTab({
   };
 
   if (editing) {
-    const { draft } = editing;
+    const { at, draft } = editing;
+    /** Changes the rule as it is by now, while it is the one open. */
+    const changeDraft = (change: (now: PageDraft) => PageDraft) =>
+      setEditing((now) =>
+        now?.at === at ? { ...now, draft: change(now.draft) } : now,
+      );
     const shown = dry && dry.key === key ? dry.answer : null;
     const keptAsIs = !!editing.kept && !changed && draft.id !== '';
     return (
@@ -944,15 +973,12 @@ export function FolderRulesTab({
           }}
           onChooseFolder={() =>
             chooseFolder((folder) =>
-              setEditing({ ...editing, draft: setFolder(draft, folder) }),
+              changeDraft((now) => setFolder(now, folder)),
             )
           }
           onChooseMoveTo={() =>
             chooseFolder((folder) =>
-              setEditing({
-                ...editing,
-                draft: setOriginal(draft, { moveTo: folder }),
-              }),
+              changeDraft((now) => setOriginal(now, { moveTo: folder })),
             )
           }
           onSave={() => void save(draft.on)}

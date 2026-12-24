@@ -123,6 +123,7 @@ before(async () => {
       get: async () => ({ recipe: kept, problem: null }),
       saveTargets: () => new Promise(() => {}),
       run: () => answer,
+      runs: async () => ({ runs: [] }),
       onRun: (listener: typeof tell) => {
         tell = listener;
         return () => {};

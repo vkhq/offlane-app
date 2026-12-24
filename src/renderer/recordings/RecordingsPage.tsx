@@ -89,10 +89,10 @@ export function RecordingsPage() {
   /** The recording opened, kept with the tab. */
   const [opened, setOpened] = useTabState<string | null>('opened', null);
   /** A take the library couldn't keep, and why. */
-  const [unkept, setUnkept] = useState<{
+  const [unkept, setUnkept] = useTabState<{
     take: SavedFile;
     problem: string;
-  } | null>(null);
+  } | null>('view:unkept', null);
   /** Moves on with each reading of the first page, so a slower, older one
    *  is let go of. */
   const reading = useRef(0);
@@ -154,6 +154,14 @@ export function RecordingsPage() {
   });
   // Kept, the recorder is ready for the next take.
   const { state, reset } = recording;
+  // One that was being kept as this page came back was told to the page
+  // before: the list is read again once it is.
+  const keeping = useRef(state === 'saving');
+  useEffect(() => {
+    if (!keeping.current || state === 'saving') return;
+    keeping.current = false;
+    void read(null);
+  }, [state, read]);
   useEffect(() => {
     if (state === 'done') reset();
   }, [state, reset]);

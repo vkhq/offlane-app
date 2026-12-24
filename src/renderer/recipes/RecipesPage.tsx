@@ -17,7 +17,7 @@ import { savesToLine } from '../../shared/savesTo';
 import { deleteRecipeAsk } from '../components/askWords';
 import { AskOver } from '../components/StopRunsDialog';
 import { onBack } from '../settingsModal';
-import { useTabScroll, useTabState } from '../tabState';
+import { useTabRequest, useTabScroll, useTabState } from '../tabState';
 import { FolderRulesTab, type RuleEditing } from './FolderRules';
 import { RecipeEditor, type StepBar, type ToolChoice } from './RecipeEditor';
 import { RecipeList } from './RecipeList';
@@ -26,8 +26,9 @@ import type { ToolLook } from './SaveRecipeSheet';
 import { TryRecipe } from './TryRecipe';
 
 /** A recipe being made: as it is now, and as it was kept (null for one
- *  not kept yet). */
-type Editing = { recipe: PageRecipe; kept: PageRecipe | null };
+ *  not kept yet). `at` tells one opened from the next, so an answer about
+ *  it never lands in another. */
+type Editing = { at: string; recipe: PageRecipe; kept: PageRecipe | null };
 
 /** How many runs' latest word is kept: more than are tried at once. */
 const LATELY = 8;
@@ -121,14 +122,25 @@ export function RecipesPage({
     'ruleEditing',
     null,
   );
-  const [problem, setProblem] = useState<RecipeProblem | null>(null);
-  const [saving, setSaving] = useState(false);
+  // What is said of the recipe, and the run it is tried with, are kept with
+  // the tab too, as either may come once another tab is showing.
+  const [problem, setProblem] = useTabState<RecipeProblem | null>(
+    'view:problem',
+    null,
+  );
+  const [saving, askSave] = useTabRequest('save-recipe');
+  /** What was last asked for here, a recipe or a try: an older answer
+   *  never takes the place of what was opened since. */
+  const [, ask] = useTabRequest('recipe');
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const [run, setRun] = useState<RecipeRunPage | null>(null);
-  const [asked, setAsked] = useState<(Values | null)[]>([]);
-  const [tryNote, setTryNote] = useState<string | null>(null);
+  const [run, setRun] = useTabState<RecipeRunPage | null>('view:run', null);
+  const [asked, setAsked] = useTabState<(Values | null)[]>('view:values', []);
+  const [tryNote, setTryNote] = useTabState<string | null>(
+    'view:try-note',
+    null,
+  );
   // The recipes in Finder's right-click menu, by id; null until known.
   const [inFinder, setInFinder] = useState<ReadonlySet<string> | null>(null);
   const [finderNote, setFinderNote] = useState<string | null>(null);
@@ -186,11 +198,33 @@ export function RecipesPage({
         }
         setRun((shown) => (shown?.id === now.id ? now : shown));
       }),
-    [],
+    [setRun],
   );
+  // It may have moved on while another tab was showing, or before its start
+  // was answered: asked as this one comes back, and as one starts.
+  const back = useRef(run?.id);
+  const going = run?.state === 'running' ? run.id : null;
+  useEffect(() => {
+    if (going === null) return;
+    window.recipes
+      .runs()
+      .then(({ runs }) =>
+        setRun((shown) => {
+          if (shown?.id !== going) return shown;
+          const now =
+            told.current.get(going) ?? runs.find(({ id }) => id === going);
+          // One come back to that the core no longer has isn't under way.
+          return now ?? (back.current === going ? null : shown);
+        }),
+      )
+      .catch((error: unknown) => setTryNote(wordsOf(error)));
+  }, [going, setRun, setTryNote]);
 
   const open = (recipe: PageRecipe, kept: PageRecipe | null) => {
-    setEditing({ recipe, kept });
+    // Whatever was asked before this is no longer wanted.
+    ask().done();
+    askSave().done();
+    setEditing({ at: crypto.randomUUID(), recipe, kept });
     setChosen(null);
     setProblem(null);
     setRun(null);
@@ -200,6 +234,7 @@ export function RecipesPage({
     setFinderNote(null);
   };
   const close = () => {
+    ask().done();
     setEditing(null);
     setProblem(null);
     reload();
@@ -240,39 +275,54 @@ export function RecipesPage({
   /** Keeps the recipe being made; the kept one, or null if refused. */
   const save = async (): Promise<PageRecipe | null> => {
     if (!editing) return null;
-    setSaving(true);
+    const saved = askSave();
     setProblem(null);
     try {
       const answer = await window.recipes.save({
         ...editing.recipe,
         name: editing.recipe.name.trim(),
       });
+      if (!saved.latest()) return null;
       if (!answer.ok) {
         setProblem(answer.problem);
         return null;
       }
-      setEditing({ recipe: answer.recipe, kept: answer.recipe });
-      return answer.recipe;
+      const kept = answer.recipe;
+      setEditing((now) => {
+        if (now?.at !== editing.at) return now;
+        // Changed while it was being saved: the changes stay, unsaved.
+        const recipe =
+          now.recipe === editing.recipe ? kept : { ...now.recipe, id: kept.id };
+        return { ...now, recipe, kept };
+      });
+      // Closed meanwhile, the list is what shows it.
+      reload();
+      return kept;
     } catch (error) {
-      setProblem({ step: null, message: wordsOf(error) });
+      if (saved.latest()) setProblem({ step: null, message: wordsOf(error) });
       return null;
     } finally {
-      setSaving(false);
+      saved.done();
     }
   };
 
   const tryOn = async (files: File[]) => {
     setTryNote(null);
     setChosen(null);
+    const tried = ask();
     const kept = changed ? await save() : editing?.kept;
-    if (!kept) return;
+    if (!kept || !tried.latest()) return;
     const steps = kept.steps.map((step, at) =>
       step.ask?.length ? (asked[at] ?? {}) : null,
     );
     window.recipes
       .run(kept.id, files, steps)
-      .then((started) => setRun(told.current.get(started.id) ?? started))
-      .catch((error: unknown) => setTryNote(wordsOf(error)));
+      .then((started) => {
+        if (tried.latest()) setRun(told.current.get(started.id) ?? started);
+      })
+      .catch((error: unknown) => {
+        if (tried.latest()) setTryNote(wordsOf(error));
+      });
   };
 
   const view =
@@ -329,7 +379,7 @@ export function RecipesPage({
             .then((folder) => {
               if (folder) {
                 setEditing((now) =>
-                  now
+                  now?.at === editing.at
                     ? {
                         ...now,
                         recipe: {
@@ -384,7 +434,8 @@ export function RecipesPage({
                 .undoRun(run.id)
                 .then((said) => {
                   setTryNote(runUndoWords(said));
-                  setRun(null);
+                  // Not another tried since.
+                  setRun((shown) => (shown?.id === run.id ? null : shown));
                 })
                 .catch((error: unknown) => setTryNote(wordsOf(error)));
             }}
@@ -405,10 +456,11 @@ export function RecipesPage({
         note={note}
         onNew={() => open(blankRecipe(), null)}
         onImport={() => {
+          const wanted = ask();
           window.recipes
             .importFile()
             .then((read) => {
-              if (!read) return;
+              if (!read || !wanted.latest()) return;
               if (!read.ok) {
                 setNote(`That recipe can’t be used. ${read.problem.message}.`);
                 return;
@@ -427,9 +479,11 @@ export function RecipesPage({
             .catch((error: unknown) => setNote(wordsOf(error)));
         }}
         onEdit={(id) => {
+          const wanted = ask();
           window.recipes
             .get(id)
             .then(({ recipe, problem: now }) => {
+              if (!wanted.latest()) return;
               open(recipe, recipe);
               setProblem(now);
             })
@@ -476,7 +530,7 @@ export function RecipesPage({
             window.recipes
               .remove(id)
               .then(() => {
-                if (editing?.kept?.id === id) setEditing(null);
+                setEditing((now) => (now?.kept?.id === id ? null : now));
                 reload();
               })
               .catch((error: unknown) => setNote(wordsOf(error)));

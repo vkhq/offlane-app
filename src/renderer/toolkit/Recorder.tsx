@@ -17,7 +17,7 @@ import type {
 } from 'offlane-core/shared/tools';
 import type { SavedFile } from 'offlane-core/shared/types';
 import { ChevronDown, Mic, Play, Square } from '../components/icons';
-import { useTabView } from '../tabState';
+import { useTabState, useTabView } from '../tabState';
 import type { RecordInput } from './inputs';
 import { leftoverQuestion } from './leftover';
 import { Pause } from './playerIcons';
@@ -93,6 +93,16 @@ export async function systemSound(): Promise<MediaStream> {
   return display;
 }
 
+/** A take that was stopped, kept with the tab: being saved, or saved, or
+ *  why it couldn't be. */
+type StoppedTake = {
+  id: string;
+  state: 'saving' | 'done' | 'idle';
+  file: SavedFile | null;
+  seconds: number;
+  error: string;
+};
+
 /**
  * Records from the microphone, the Mac's own sound, or both mixed into one
  * take, as `start`'s Input choice says, as WAV: the one kind of file both
@@ -103,7 +113,8 @@ export async function systemSound(): Promise<MediaStream> {
  * Each second's piece is written to disk by the main process as it comes,
  * so a crash or a closed window keeps the recording; on stop it is
  * finished and `file` is set, and a tool then runs on it like a dropped
- * file. Leaving the page throws away a recording in progress. `meter` is a
+ * file. Leaving the page throws away a recording in progress; one already
+ * stopped is saved, and is there when its tab is shown again. `meter` is a
  * bar whose width follows the input level, drawn without re-rendering the
  * page.
  *
@@ -122,9 +133,14 @@ export function useRecording(
   /** The latest, as a take outlasts the render it was started in. */
   const saving = useRef(save);
   saving.current = save;
-  const [state, setState] = useState<RecordState>('idle');
-  const [file, setFile] = useState<SavedFile | null>(null);
-  const [error, setError] = useState('');
+  /** How a take being made stands; `idle` once it is stopped. */
+  const [taking, setState] = useState<RecordState>('idle');
+  const [stopped, setStopped] = useTabState<StoppedTake | null>(
+    'view:take',
+    null,
+  );
+  const state = taking === 'idle' && stopped ? stopped.state : taking;
+  const [problem, setError] = useState('');
   // Main offers it only once, so one not answered yet is carried to the page
   // Start Over draws.
   const carried = useTabView<LeftoverRecording | null>('leftover');
@@ -161,7 +177,33 @@ export function useRecording(
   /** A start, or an answer to the offer, is under way: a second press,
    *  however quick, waits. */
   const busy = useRef(false);
-  const seconds = useStopwatch(state === 'recording', take);
+  const counted = useStopwatch(state === 'recording', take);
+  // A take made before the tab was left says its length still.
+  const seconds = take > 0 ? counted : (stopped?.seconds ?? 0);
+  const latestSeconds = useRef(seconds);
+  latestSeconds.current = seconds;
+
+  /** Saves the stopped take `id`, whatever is shown as it is saved: it is
+   *  the tab's, unless the page started over or took another since. */
+  const keep = async (id: string, ready: Promise<unknown>) => {
+    const settle = (how: Partial<StoppedTake>) =>
+      setStopped((now) => (now?.id === id ? { ...now, ...how } : now));
+    setStopped({
+      id,
+      state: 'saving',
+      file: null,
+      seconds: latestSeconds.current,
+      error: '',
+    });
+    setState('idle');
+    // Every piece written that could be; one that failed has said so.
+    await ready.catch(() => {});
+    try {
+      settle({ state: 'done', file: await saving.current(id) });
+    } catch (saveError) {
+      settle({ state: 'idle', error: micError(saveError) });
+    }
+  };
 
   // Asked once: whether the Mac's own sound can be had, for the Input menu.
   useEffect(() => {
@@ -215,9 +257,7 @@ export function useRecording(
    *  on the microphone `microphone` names, or the Mac's own choice. */
   const start = async (choice?: string, microphone?: string) => {
     if (live.current || busy.current) return;
-    if (state === 'starting' || state === 'recording' || state === 'paused') {
-      return;
-    }
+    if (state !== 'idle' && state !== 'done') return;
     const sources = recordSources(choice ?? 'Microphone');
     // Known not to work here: said, and nothing is asked of macOS.
     if (sources.system && systemReason) {
@@ -227,7 +267,7 @@ export function useRecording(
     busy.current = true;
     const started = epoch.current;
     setError('');
-    setFile(null);
+    setStopped(null);
     setTake((count) => count + 1);
     setState('starting');
     try {
@@ -313,19 +353,7 @@ export function useRecording(
         const current = live.current;
         release();
         if (!current) return;
-        setState('saving');
-        // Every piece written that could be; one that failed has said so.
-        await current.writes.catch(() => {});
-        try {
-          const saved = await saving.current(id);
-          if (epoch.current !== started) return;
-          setFile(saved);
-          setState('done');
-        } catch (saveError) {
-          if (epoch.current !== started) return;
-          setError(micError(saveError));
-          setState('idle');
-        }
+        await keep(id, current.writes);
       };
 
       // The level: the loudest sample of each frame.
@@ -403,7 +431,7 @@ export function useRecording(
   const reset = () => {
     epoch.current += 1;
     drop();
-    setFile(null);
+    setStopped(null);
     setError('');
     setState('idle');
   };
@@ -429,22 +457,10 @@ export function useRecording(
     }
     answered.current = true;
     busy.current = true;
-    const started = epoch.current;
     setLeftover(null);
     setError('');
-    setState('saving');
-    try {
-      const saved = await saving.current(leftover.id);
-      if (epoch.current !== started) return;
-      setFile(saved);
-      setState('done');
-    } catch (keepError) {
-      if (epoch.current !== started) return;
-      setError(micError(keepError));
-      setState('idle');
-    } finally {
-      busy.current = false;
-    }
+    await keep(leftover.id, Promise.resolve());
+    busy.current = false;
   };
 
   /** Throws the recording left from before away. */
@@ -458,8 +474,8 @@ export function useRecording(
   return {
     state,
     seconds,
-    file,
-    error,
+    file: stopped?.file ?? null,
+    error: problem || (stopped?.error ?? ''),
     meter,
     systemReason,
     start,

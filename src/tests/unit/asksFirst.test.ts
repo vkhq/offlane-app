@@ -484,11 +484,15 @@ describe('a folder rule', () => {
       },
     });
     const { box, done } = await drawn(
-      createElement(FolderRulesTab, {
-        recipes: [],
-        editing: null,
-        setEditing: () => {},
-      }),
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(FolderRulesTab, {
+          recipes: [],
+          editing: null,
+          setEditing: () => {},
+        }),
+      ),
     );
     const remove = async (name: string) => {
       const pressed = buttons(box).find(

@@ -184,7 +184,11 @@ export function WordsEditor({
     }));
 
   /** Waits for a hearing under way (or reading) of the file `key`. */
-  const follow = (key: string, words: Promise<FileWords | null>) => {
+  const follow = (
+    key: string,
+    words: Promise<FileWords | null>,
+    ticket: string,
+  ) => {
     words.then(
       (found) => {
         if (found) ready(key, found);
@@ -192,14 +196,21 @@ export function WordsEditor({
       },
       (error: unknown) => {
         // Stopped by Cancel: the page already went back to Hear the Words.
-        if (keptRef.current?.loaded.kind !== 'hearing' && !hearings.has(key)) {
-          return;
-        }
-        setLoaded(key, {
-          kind: 'failed',
-          message: error instanceof Error ? error.message : String(error),
-          heard: true,
-        });
+        // Asked of what is kept now, as another tab may have been shown
+        // since, and another hearing begun.
+        update(key, (now) =>
+          now.loaded.kind === 'hearing' && now.loaded.ticket === ticket
+            ? {
+                ...now,
+                loaded: {
+                  kind: 'failed',
+                  message:
+                    error instanceof Error ? error.message : String(error),
+                  heard: true,
+                },
+              }
+            : now,
+        );
       },
     );
   };
@@ -216,12 +227,14 @@ export function WordsEditor({
         since: going.since,
         ticket: going.ticket,
       });
-      follow(key, going.words);
+      follow(key, going.words, going.ticket);
       return;
     }
     if (keptRef.current?.key === key) {
-      const was = keptRef.current.loaded.kind;
-      if (was === 'ready' || was === 'none') return;
+      const was = keptRef.current.loaded;
+      if (was.kind === 'ready' || was.kind === 'none') return;
+      // The hearing failed while another tab was showing: said here.
+      if (was.kind === 'failed' && was.heard) return;
     }
     setLoaded(key, { kind: 'reading' });
     let live = true;
@@ -258,7 +271,7 @@ export function WordsEditor({
     });
     hearings.set(key, { ticket, since, words });
     setLoaded(key, { kind: 'hearing', since, ticket });
-    follow(key, words);
+    follow(key, words, ticket);
   };
   /** Cancel: the hearing stops, and Hear the Words is offered again. */
   const cancelHearing = () => {
