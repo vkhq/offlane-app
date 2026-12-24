@@ -227,6 +227,9 @@ export default function DownloadVideoPage({ tool }: ToolPageProps) {
     const subtitles = values.subtitles === true;
     const subtitleTrack = lookup.subtitleTracks[String(values.subtitleTrack)];
     const audioLanguage = lookup.audioTracks[String(values.audioTrack)];
+    // What was found once this page had gone from its tab has no session yet:
+    // its downloads are in History all the same.
+    session.record();
     const asked = ask();
     setNotice('');
     try {

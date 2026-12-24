@@ -327,6 +327,45 @@ for (const kind of kinds) {
   });
 }
 
+for (const kind of kinds) {
+  test(`${kind.name}, answered on another page of its tab, is there on going back`, async () => {
+    await kind.ask();
+    shell.link('/crop');
+    await rest();
+    await answer(kind.asked, kind.answer);
+    await settled();
+    assert.equal(kept.size, 1);
+    allKept();
+    shell.key('BracketLeft');
+    await rest();
+    assert.ok(kind.came());
+    assert.match(shell.box.textContent, kind.shows);
+  });
+}
+
+test('two tabs of one tool each get their own run', async () => {
+  const path = '/compress-video';
+  shell = await openWindow([
+    { id: 'one', entries: [path] },
+    { id: 'two', entries: [path] },
+  ]);
+  for (const id of ['two', 'one']) {
+    writeTabValue(id, path, 'items', [file(`${id}.mp4`)]);
+    await go(id);
+    await shell.press(shell.box.querySelector('[data-run-button]')!);
+  }
+  const [run] = runOf('compress-video', 'film.mp4');
+  await answer('run', [{ ...run, id: 'run-two' }]);
+  assert.deepEqual(readTabValue('one', path, 'jobs'), []);
+  await answer('run', [{ ...run, id: 'run-one' }]);
+  await settled();
+  for (const id of ['one', 'two']) {
+    assert.deepEqual(readTabValue(id, path, 'jobs'), [`run-${id}`]);
+    const [entry] = [...kept].filter(([, { title }]) => title === `${id}.mp4`);
+    assert.deepEqual(stateOf(entry![0]).jobs, [`run-${id}`]);
+  }
+});
+
 describe('an older answer on Download Video', () => {
   const link = () => shell.box.querySelector('input')!;
 
@@ -391,6 +430,38 @@ describe('an older answer on Download Video', () => {
     assert.deepEqual(holds('/download-video', 'jobs'), ['the-run']);
     const [id] = kept.keys();
     assert.deepEqual(stateOf(id!).jobs, ['the-run']);
+  });
+
+  test('downloads of a video found once its page had left the tab are in History', async () => {
+    shell = await openWindow(
+      [
+        { id: 'other', entries: ['/trim'] },
+        { id: 'tab', entries: ['/trim', '/download-video'], index: 1 },
+      ],
+      'other',
+    );
+    writeTabValue('tab', '/download-video', 'link', 'https://example.com/v');
+    writeTabValue('tab', '/download-video', 'start', true);
+    await go('tab');
+    // Back, and on to another tool: the look-up's page is in no history.
+    shell.key('BracketLeft');
+    await rest();
+    shell.link('/crop');
+    await rest();
+    await answer('probe', video('Found film'));
+    await settled();
+    assert.equal(kept.size, 0);
+    shell.link('/download-video');
+    await rest();
+    await pressed('Download');
+    await answer('enqueue', [
+      { id: 'the-run', url: 'x', status: 'queued', createdAt: 1 },
+    ]);
+    await settled();
+    assert.equal(kept.size, 1);
+    const [id] = kept.keys();
+    assert.deepEqual(stateOf(id!).jobs, ['the-run']);
+    assert.match(shell.tabs().tab!.at(-1)!, new RegExp(`session_id=${id}`));
   });
 
   test('an entry removed from History meanwhile stays removed', async () => {
