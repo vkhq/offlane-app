@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { CoreCallError } from 'offlane-core/client';
+import { STARTING_MS } from '../../../main/core/lifecycle';
 import {
   ASK_WITHIN_MS,
   CoreQuitter,
@@ -129,6 +130,30 @@ describe('asking the core to quit', () => {
     });
     assert.deepEqual(await quitter.ask(false), { stopped: true });
     assert.equal(time(), ASK_WITHIN_MS);
+  });
+
+  test('one launchd has just started ends by itself before the running one is told', async () => {
+    // Told before, the running one would be gone as the second looks for
+    // it, and the second would stay.
+    for (const [startedAt, askedAt] of [
+      [0, STARTING_MS],
+      [null, 0],
+      [-STARTING_MS, 0],
+      // Noted before the clock was set back.
+      [60_000, STARTING_MS],
+    ] as const) {
+      let told = -1;
+      const own = link([], async () => {
+        told = made.time();
+        return { stopped: true };
+      });
+      const made = quitterOf({
+        joined: () => own,
+        launchdStartedAt: () => startedAt,
+      });
+      assert.deepEqual(await made.quitter.ask(false), { stopped: true });
+      assert.equal(told, askedAt);
+    }
   });
 
   test('the core’s own refusal is its answer, not asked for again', async () => {

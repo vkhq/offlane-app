@@ -380,9 +380,10 @@ const pause = (ms: number) =>
 
 /**
  * Finds the core and joins it as Offlane's app, starting it if nothing
- * answers (unless it is given no way to) and waiting for it up to `START_WITHIN_MS`. Two apps doing this at
- * once start at most one core that lasts: the second core to start finds
- * the first at the socket and stops. Fails with CoreUnreachable.
+ * answers (unless it is given no way to) and waiting for it up to
+ * `START_WITHIN_MS`. Two apps doing this at once start at most one core that
+ * lasts: the second core to start finds the first at the socket and stops.
+ * Fails with CoreUnreachable.
  */
 export async function reachCore(deps: ReachDeps): Promise<CoreClient> {
   const {

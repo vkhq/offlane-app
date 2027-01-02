@@ -10,6 +10,7 @@ import {
   appOpenedAtLogin,
   CORE_AGENT_LABEL,
   CORE_AGENT_PLIST,
+  launchdStartedCoreAt,
   LAUNCHCTL,
   loginKindOf,
   loginMoveOf,
@@ -352,4 +353,22 @@ test('an agent loaded, off, waiting for approval or not known is left alone', as
   for (const app of [loaded, unknown, dev]) {
     assert.deepEqual(app.state.asked, []);
   }
+});
+
+test('when launchd was made to start a core is known: as its agent is turned on, only', async () => {
+  const since = async (act: () => unknown) => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const before = Date.now();
+    await act();
+    return (launchdStartedCoreAt() ?? 0) >= before;
+  };
+  const app = fake();
+  assert.equal(await since(() => setOpenAtLogin(app, 'app', true)), false);
+  assert.equal(await since(() => setOpenAtLogin(app, 'core', true)), true);
+  assert.equal(await since(() => setOpenAtLogin(app, 'core', false)), false);
+  const on = fake({ agentService: 'enabled' });
+  assert.equal(await since(() => reloadCoreAgent(on, async () => true)), false);
+  assert.equal(await since(() => reloadCoreAgent(on, async () => false)), true);
+  const old = fake({ mainAppService: 'enabled' });
+  assert.equal(await since(() => settleLoginItem(old, 'core')), true);
 });

@@ -329,6 +329,37 @@ describe('Quit Offlane, chosen in a menu', () => {
   });
 });
 
+describe('the app starting', () => {
+  test('Quit, chosen as the core couldn’t be reached, is Quit Offlane', async () => {
+    const { flow, steps } = setUp([{ stopped: true }], true);
+    assert.equal(await flow.startWith(async () => false), false);
+    assert.deepEqual(steps, ['ask', 'leave', 'quit launcher', 'quit app']);
+  });
+
+  test('on Cancel there, it goes on starting, rather than stay with nothing in it', async () => {
+    const { flow, steps } = setUp(
+      [{ stopped: false, jobs: 1, downloads: 0 }],
+      false,
+    );
+    const starts = [false, true];
+    assert.equal(await flow.startWith(async () => starts.shift()!), true);
+    assert.deepEqual(starts, []);
+    assert.deepEqual(steps, ['ask', 'confirm']);
+  });
+
+  test('one that starts asks nothing, and one being quit starts no more', async () => {
+    const { flow, steps } = setUp([{ stopped: true }], true);
+    assert.equal(await flow.startWith(async () => true), true);
+    assert.deepEqual(steps, []);
+    const starting = flow.startWith(async () => {
+      void flow.choose();
+      return true;
+    });
+    assert.equal(await starting, false);
+    assert.equal(steps.at(-1), 'quit app');
+  });
+});
+
 /** A quit for an update over fakes, each of which `over` may change: what
  *  was done, in order. */
 function update(over: Partial<QuitFlowDeps> = {}, answers?: unknown[]) {

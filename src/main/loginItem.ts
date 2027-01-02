@@ -61,6 +61,19 @@ const serviceOf = (kind: LoginKind) =>
     ? { type: 'agentService' as const, serviceName: CORE_AGENT_PLIST }
     : { type: 'mainAppService' as const };
 
+/** When this run last turned the core's agent on, or null. */
+let agentTurnedOnAt: number | null = null;
+
+/** When this run last had launchd start a core: turning the core's agent on
+ *  starts one at once, beside the one that runs. Null if it never has. */
+export const launchdStartedCoreAt = (): number | null => agentTurnedOnAt;
+
+/** Asks macOS to turn one of the two on or off. */
+function ask(app: LoginApp, kind: LoginKind, on: boolean): void {
+  if (on && kind === 'core') agentTurnedOnAt = Date.now();
+  app.setLoginItemSettings({ openAtLogin: on, ...serviceOf(kind) });
+}
+
 /** How one of the two stands now, whether or not this build uses it. */
 function standing(app: LoginApp, kind: LoginKind): OpenAtLogin {
   const { status } = app.getLoginItemSettings(serviceOf(kind));
@@ -68,10 +81,10 @@ function standing(app: LoginApp, kind: LoginKind): OpenAtLogin {
   return status === 'requires-approval' ? 'needs-approval' : 'off';
 }
 
-/** Asks macOS to turn one of the two on or off. Electron says nothing when
- *  macOS refuses, so how it then stands is looked at. */
+/** Turns one of the two on or off. Electron says nothing when macOS
+ *  refuses, so how it then stands is looked at. */
 function turn(app: LoginApp, kind: LoginKind, on: boolean): void {
-  app.setLoginItemSettings({ openAtLogin: on, ...serviceOf(kind) });
+  ask(app, kind, on);
   const now = standing(app, kind);
   if (on && now === 'off') throw new Error('macOS didn’t add Offlane');
   if (!on && now === 'on') throw new Error('macOS didn’t remove Offlane');
@@ -211,6 +224,6 @@ export async function reloadCoreAgent(
   const before = await loaded();
   if (before === null) return 'unknown';
   if (before) return 'loaded';
-  app.setLoginItemSettings({ openAtLogin: true, ...serviceOf('core') });
+  ask(app, 'core', true);
   return (await loaded()) ? 'registered' : 'still-missing';
 }

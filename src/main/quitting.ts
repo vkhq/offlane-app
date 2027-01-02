@@ -246,6 +246,26 @@ export class QuitFlow {
   }
 
   /**
+   * Starts the core's work with `start`, which answers false when the person
+   * chose to quit as the core couldn't be reached. That is Quit Offlane, as
+   * one still starting must go too; if it came after all with work under way
+   * and the person then chose Cancel, the app carries on starting with it,
+   * rather than stay open with nothing in it. False once Offlane is on its
+   * way out.
+   */
+  async startWith(start: () => Promise<boolean>): Promise<boolean> {
+    for (;;) {
+      const started = await start();
+      // Quit Offlane may have been chosen meanwhile, and the core joined
+      // only to be asked. Nothing more starts until that is decided.
+      if (await this.decided()) return false;
+      if (started) return true;
+      await this.choose();
+      if (this.#leaving) return false;
+    }
+  }
+
+  /**
    * Quits Offlane to install an update, and calls `install` once, when
    * nothing of Offlane's but the app is left and every window may close. In
    * order: the page's changes are saved and the core asked to quit, the

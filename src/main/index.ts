@@ -125,6 +125,7 @@ import {
 import {
   agentLoaded,
   appOpenedAtLogin,
+  launchdStartedCoreAt,
   LOGIN_ITEMS_SETTINGS,
   loginKindOf,
   openAtLogin,
@@ -826,6 +827,7 @@ function overSocket(): AppCore {
         ? coreStarting(path.join(path.dirname(file), LOCK_FILE))
         : Promise.resolve(false),
     alive: processAlive,
+    launchdStartedAt: launchdStartedCoreAt,
     log,
   });
   const jobListeners: (() => void)[] = [];
@@ -2533,18 +2535,12 @@ const appReady = app.whenReady().then(async () => {
   // again or quit. What this Mac can do is asked again on coming back to
   // the app after a while, as its settings may have changed meanwhile.
   coldStart.mark('workStart');
-  const workStarted = await work.start();
+  // An app that is quitting already, at logout say, has nothing to ask.
+  const workStarted = await quitFlow.startWith(
+    async () => (await work.start()) || leaving.quitting,
+  );
   coldStart.mark('workDone');
-  // Quit Offlane may have been chosen meanwhile, and the core joined only to
-  // be asked. Nothing more starts until it is known whether Offlane stays.
-  if (await quitFlow.decided()) return;
-  if (!workStarted) {
-    // Quit, chosen as the core couldn't be reached: one still starting goes
-    // too.
-    if (!leaving.quitting) quitOfflane();
-    return;
-  }
-  if (leaving.quitting) return;
+  if (!workStarted || leaving.quitting) return;
   try {
     rmSync(quitNoticeFile, { force: true });
   } catch (error) {

@@ -12,7 +12,7 @@
 // Nothing here imports Electron, so tests run it as it is.
 import { CoreCallError } from 'offlane-core/client';
 
-import type { LinkClient } from './lifecycle';
+import { type LinkClient, STARTING_MS } from './lifecycle';
 
 /** How long a quit waits for a core it can't reach yet, or that doesn't
  *  answer: longer than a core takes to start, and short enough for someone
@@ -42,6 +42,9 @@ export type CoreQuitterDeps = {
   running: () => Promise<boolean>;
   /** Whether a process is alive. */
   alive: (pid: number) => boolean;
+  /** When launchd was last made to start a core of its own beside the one
+   *  that runs, by turning Start at Login on; null if it wasn't. */
+  launchdStartedAt?: () => number | null;
   log?: (line: string) => void;
   /** For tests. */
   askWithinMs?: number;
@@ -99,6 +102,7 @@ export class CoreQuitter {
    * the core answers or the time is up; then fails with the last reason.
    */
   async ask(force: boolean): Promise<unknown> {
+    await this.#letSecondEnd();
     const deadline = this.#now() + this.#askWithinMs;
     for (;;) {
       let failure: unknown;
@@ -139,6 +143,19 @@ export class CoreQuitter {
       await this.#sleep(LOOK_AGAIN_MS);
     }
     return true;
+  }
+
+  /**
+   * Gives a core launchd has just started the time to find the one that runs
+   * and end by itself, as it does. Were the running one told to quit before,
+   * the second would take its place, and open the app again.
+   */
+  async #letSecondEnd(): Promise<void> {
+    const at = this.#deps.launchdStartedAt?.() ?? null;
+    if (at === null) return;
+    // A clock set back meanwhile never makes the wait longer.
+    const wait = Math.min(STARTING_MS, at + STARTING_MS - this.#now());
+    if (wait > 0) await this.#sleep(wait);
   }
 
   async #hasGone(): Promise<boolean> {
