@@ -69,6 +69,14 @@ const NAME = '[data-home-name]';
 const cardOf = (target: EventTarget) =>
   (target as Element).closest<HTMLElement>(CARD);
 
+/** Whether none of a card is past the top or the bottom of `area`, but for a
+ *  part of a pixel, as a scroll is put back to. */
+const isWholeIn = (card: HTMLElement, area: HTMLElement) => {
+  const box = card.getBoundingClientRect();
+  const edge = area.getBoundingClientRect();
+  return box.top > edge.top - 1 && box.bottom < edge.bottom + 1;
+};
+
 /** Whether a tool's name doesn't fit, and is drawn cut short. Its text is
  *  measured, as scrollWidth is in whole pixels and a name that is too wide by
  *  a part of one is cut too. */
@@ -129,19 +137,29 @@ export function HomePage() {
   const cards = () => [
     ...(column.current?.querySelectorAll<HTMLElement>(CARD) ?? []),
   ];
-  // After the scroll is put back, above, so a card still in view there moves
-  // nothing. One that isn't, as in a row that had been scrolled sideways, is
-  // brought into view before it has the focus, as the room a focused card
-  // keeps round it could move the page by a little.
+  // After the scroll is put back, above, so a card still whole in view there
+  // moves nothing: it is only brought in sideways, in a row that had been
+  // scrolled, before it has the focus, as the room a focused card keeps for
+  // its ring could move the page by a little. One cut by the page's edge is
+  // brought in once it has the focus, with that room.
   useLayoutEffect(() => {
     if (returnTo === null) return;
     opened.write(null);
     const card = cards().find((one) => one.dataset.homeTool === returnTo);
-    card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const area = scroller.current;
+    // A tool no longer listed leaves the focus to the search field.
+    if (!card || !area) {
+      searchField.current?.focus({ preventScroll: true });
+      return;
+    }
+    const bringIn = () =>
+      card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const whole = isWholeIn(card, area);
+    if (whole) bringIn();
     // The keyboard opened it, so its ring shows however Home was come back
-    // to. A tool no longer listed leaves the focus to the search field.
-    if (card) card.focus({ preventScroll: true, focusVisible: true });
-    else searchField.current?.focus({ preventScroll: true });
+    // to.
+    card.focus({ preventScroll: true, focusVisible: true });
+    if (!whole) bringIn();
   }, [returnTo, opened]);
 
   // A click with no pointer behind it is ↵, or VoiceOver's own press. The
@@ -577,7 +595,8 @@ function ToolRow({ tool, soon }: { tool: Tool; soon: boolean }) {
       draggable={false}
       data-home-tool={tool.id}
       {...titled}
-      className={`group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-ink/3 ${
+      // In focus it keeps room for its ring from the edge of the page.
+      className={`group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-ink/3 focus-visible:scroll-my-2 ${
         mark ? 'opacity-60' : ''
       }`}
     >

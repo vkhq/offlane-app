@@ -121,6 +121,64 @@ describe('coming back to Home', () => {
   });
 });
 
+describe('the room for the focus ring', () => {
+  type Box = Record<string, number>;
+  const boxed = proto as unknown as { getBoundingClientRect: () => Box };
+  const plainBox = boxed.getBoundingClientRect;
+  afterEach(() => {
+    boxed.getBoundingClientRect = plainBox;
+  });
+  /** Has the page 500px tall, and the card Crop 40px tall from `top`. */
+  const placeCrop = (top: number) => {
+    boxed.getBoundingClientRect = function (this: unknown) {
+      const [from, height] =
+        (this as FakeElement).dataset.homeTool === 'crop'
+          ? [top, 40]
+          : [0, 500];
+      return { ...plainBox.call(boxed), top: from, bottom: from + height };
+    };
+  };
+  const comeBack = async () => {
+    await home();
+    await click('crop', 0);
+    asked = [];
+    await home();
+    return asked;
+  };
+
+  for (const [where, top] of [
+    ['the top', -12],
+    ['the bottom', 472],
+  ] as const) {
+    test(`is kept on coming back to a card cut by ${where} edge`, async () => {
+      placeCrop(top);
+      // The room counts only once the card has the focus.
+      assert.deepEqual(await comeBack(), [
+        'focus crop',
+        'show crop nearest nearest',
+      ]);
+    });
+  }
+
+  for (const top of [0, -0.4, 200, 460]) {
+    test(`moves nothing for a card whole in view, at ${top}px`, async () => {
+      placeCrop(top);
+      assert.deepEqual(await comeBack(), [
+        'show crop nearest nearest',
+        'focus crop',
+      ]);
+    });
+  }
+
+  test('is kept by cards and by the list’s rows', () => {
+    const links = source('components/HomePage.tsx').match(
+      /className=(?:"|\{`)(?:card-ring )?group [^\n]*/g,
+    )!;
+    assert.equal(links.length, 2);
+    for (const link of links) assert.match(link, /focus-visible:scroll-my-2/);
+  });
+});
+
 describe('the arrow keys on Home', () => {
   test('move the focus between cards, and leave Tab as it is', async () => {
     await home();
