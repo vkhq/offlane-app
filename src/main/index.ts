@@ -82,7 +82,9 @@ import {
   coreStarting,
   LastingClient,
   LOCK_FILE,
+  processAlive,
 } from './core/lifecycle';
+import { CoreQuitter } from './core/quitCore';
 import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { APP_LOOK_IPC, appLookArg, materialArg } from '../shared/appLook';
@@ -259,8 +261,8 @@ import {
   QuitFlow,
   quitWithinMs,
   type QuitWords,
-  waitAtMost,
 } from './quitting';
+import { Leaving } from './leaving';
 import { followAppOpen } from './appOpen';
 import { startRecordScreen } from './recordScreen';
 import { jobRoute, showJobArg, showJobEvent } from './showJob';
@@ -450,6 +452,9 @@ const nativeLauncher = nativeBundle
 const launcherKindFile = path.join(userData, LAUNCHER_KIND_FILE);
 /** The launcher in use in this run, set as the app starts. */
 let launcherInUse: LauncherKind = 'classic';
+/** Done once the native launcher, opened as the app starts, runs or won't.
+ *  Never fails. */
+let launcherOpening: Promise<void> = Promise.resolve();
 
 /** The glass of the launcher's windows: of the appearance its colour
  *  scheme is in as the app starts, and of the set in use from then on. */
@@ -545,6 +550,11 @@ type AppCore = {
    *  under way unless `force`; with the core in this process, decided
    *  here, and the app's quit then stops it. */
   quit(force: boolean): Promise<unknown>;
+  /** While true, no part of the app starts a core: a quit is under way. */
+  holdStarts(on: boolean): void;
+  /** Waits, for a limited time, until the process of the core asked to quit
+   *  has gone; whether it has. */
+  gone(): Promise<boolean>;
   /** What quitting the app does to the core. */
   leave(): Promise<void>;
   /** Settings › Background's way to the core in its own process; null
@@ -672,6 +682,9 @@ function inThisProcess(core: Core): AppCore {
     // core would, from the jobs it has.
     quit: async (force) =>
       quitAnswerHere(local.tools.list(), local.manager.list(), force),
+    // There is no process of the core's to start, or to go.
+    holdStarts: () => {},
+    gone: async () => true,
     leave: () => core.shutdown(),
     background: () => null,
     jobsNow: async () => ({
@@ -726,6 +739,7 @@ function overSocket(): AppCore {
       file
         ? coreStarting(path.join(path.dirname(file), LOCK_FILE))
         : Promise.resolve(false),
+    held: () => startsHeld || left || leaving.quitting,
     log,
   });
   // A packaged app tells its proof only to a core whose signature it has
@@ -754,17 +768,23 @@ function overSocket(): AppCore {
       app.quit();
     },
   });
-  const reach = (own?: Admission): Promise<CoreClient> =>
+  const startIt = () =>
+    void startOne().catch((error: unknown) => {
+      log(`The core couldn't be started: ${String(error)}`);
+    });
+  const reach = (
+    own?: Admission,
+    start: (() => void) | null = startIt,
+    withinMs?: number,
+  ): Promise<CoreClient> =>
     file
       ? reachCore({
           file,
           uid,
           packaged: app.isPackaged,
           version: app.getVersion(),
-          start: () =>
-            void startOne().catch((error: unknown) => {
-              log(`The core couldn't be started: ${String(error)}`);
-            }),
+          start,
+          withinMs,
           verifyServer,
           appSecret: () =>
             readAppSecret(
@@ -794,6 +814,20 @@ function overSocket(): AppCore {
   let mirror: CoreMirror | null = null;
   let screen: LauncherLink | null = null;
   let left = false;
+  /** A quit is being asked about, or under way. */
+  let startsHeld = false;
+  // Quit Offlane's way to the core, which may still be starting: asked on
+  // the app's own connection, or on one made for it, never starting a core.
+  const quitter = new CoreQuitter({
+    joined: () => (client?.state === 'connected' ? client : null),
+    reach: (withinMs) => reach(undefined, null, withinMs),
+    running: () =>
+      file
+        ? coreStarting(path.join(path.dirname(file), LOCK_FILE))
+        : Promise.resolve(false),
+    alive: processAlive,
+    log,
+  });
   const jobListeners: (() => void)[] = [];
   const showListeners: ((data: unknown) => void)[] = [];
   const backListeners: (() => void)[] = [];
@@ -991,13 +1025,14 @@ function overSocket(): AppCore {
       return true;
     },
     windowFocused: () => mirror?.windowFocused(),
-    quit: (force) => {
-      const lasting = client;
-      if (!lasting || left) {
-        return Promise.reject(new Error('The core isn’t reached.'));
-      }
-      return lasting.call('core.quit', { force });
+    quit: (force) =>
+      left
+        ? Promise.reject(new Error('The app has let go of the core.'))
+        : quitter.ask(force),
+    holdStarts: (on) => {
+      startsHeld = on;
     },
+    gone: () => quitter.gone(),
     // Only the app's connections close: the core and its work carry on.
     // Never the core's stop: quitting the app is one client going.
     leave: async () => {
@@ -1302,7 +1337,7 @@ const wantedWindow = (): BrowserWindow | null => {
  * it closes (see dockIcon.ts).
  */
 const updateDock = (): void => {
-  if (process.platform !== 'darwin' || hidden || quitting) return;
+  if (process.platform !== 'darwin' || hidden || leaving.quitting) return;
   const does = dockDoes({
     window: mainWindow !== null,
     putAway: windowsPutAway,
@@ -1353,25 +1388,34 @@ const quitFlow = new QuitFlow({
     await pageSaves.settled();
     return work.quit(force);
   },
+  holdStarts: (on) => work.holdStarts(on),
   confirm: confirmQuit,
   // With the core in this process, the app's quit stops it (see
-  // will-quit); over the socket, the app lets go of it at once.
+  // leaving.ts); over the socket, the app lets go of it at once.
   leave: () => (core ? Promise.resolve() : work.leave()),
   quitLauncher: async () => {
-    if (launcherInUse === 'native' && nativeLauncher) {
-      await nativeLauncher.quit();
-    }
+    // One the app is opening as it starts is let open first, as one that
+    // isn't there yet can't be quit.
+    await launcherOpening;
+    // Whichever is in use: just after opening, the app hasn't yet looked
+    // for one that runs already. Nothing is done where none does.
+    await nativeLauncher?.quit();
   },
   quitApp: () => app.quit(),
+  coreGone: () => work.gone(),
+  reopenLauncher: async () => {
+    if (launcherInUse === 'native' && nativeLauncher) {
+      await nativeLauncher.open();
+    }
+  },
+  readyForUpdate: () => leaving.forUpdate(),
   log: (line) => console.error(`[quit] ${line}`),
 });
 
-/** Quit Offlane, chosen in a menu. If the core can't be asked, the app
- *  quits all the same, as there is then nothing of the core's to stop. */
+/** Quit Offlane, chosen in a menu: at any moment, also as Offlane starts. */
 const quitOfflane = (): void =>
-  void quitFlow.quit().catch((error: unknown) => {
-    console.error('[quit] the core couldn’t be asked:', error);
-    app.quit();
+  void quitFlow.choose().catch((error: unknown) => {
+    console.error('[quit] Quit Offlane failed:', error);
   });
 
 // The core quitting for good, as the native launcher's Quit Offlane asks,
@@ -1421,7 +1465,7 @@ const openLauncherPage = (request: OpenRequest): void => {
 // start, as the core passes on what it held as soon as the app follows;
 // links, files and pages wait for the app to be ready, as they would anyway.
 work.onAppOpen((data) => {
-  if (hidden || quitting) return;
+  if (hidden || leaving.quitting) return;
   const taken = followAppOpen(data, {
     reopen: () => {
       if (openReady) reopenWindow();
@@ -1585,7 +1629,7 @@ const createWindow = (): void => {
     const closeAgain = () => {
       if (closeWaits && !window.isDestroyed()) window.close();
     };
-    if (!quitting && pageSaves.hold(event, closeAgain)) {
+    if (!leaving.quitting && pageSaves.hold(event, closeAgain)) {
       closeWaits = true;
       return;
     }
@@ -1652,7 +1696,7 @@ registerSignaturesIpc({
 // Its pages are the core's; the window, and where it was, are the app's.
 const pad = createPadWindow({
   placeFile: path.join(userData, PAD_PLACE_FILE),
-  isQuitting: () => quitting,
+  isQuitting: () => leaving.quitting,
   otherWindowShown: () => !!mainWindow?.isVisible(),
 });
 registerPadIpc({
@@ -1885,7 +1929,7 @@ const stillNeededIpc = registerStillNeededIpc({
   nativeLauncher: () => launcherInUse === 'native',
   launcherShowable: () =>
     !hidden &&
-    !quitting &&
+    !leaving.quitting &&
     launcherInUse !== 'native' &&
     (launcher?.showable() ?? false),
   quicklinkFolderAsked: (name) =>
@@ -2138,10 +2182,10 @@ registerAccountIpc({
  * otherwise nothing is shown.
  */
 const showJob = async (id: string | null): Promise<void> => {
-  if (!id || hidden || quitting) return;
+  if (!id || hidden || leaving.quitting) return;
   const jobs = await work.jobsNow();
   const route = jobRoute(id, jobs.tools, jobs.downloads);
-  if (!route || quitting) return;
+  if (!route || leaving.quitting) return;
   await openPage(
     { path: route },
     {
@@ -2194,7 +2238,12 @@ app.on('web-contents-created', (_event, contents) => pdfIpc.watch(contents));
 // was running. Not when it was only to start in the background, or before
 // the first window is made.
 app.on('second-instance', async (_event, argv) => {
-  if (hidden || quitting || !app.isReady() || startsInBackground(argv, false))
+  if (
+    hidden ||
+    leaving.quitting ||
+    !app.isReady() ||
+    startsInBackground(argv, false)
+  )
     return;
   // Started by a notification of the core's: its job is shown.
   const job = showJobArg(argv);
@@ -2262,7 +2311,7 @@ const signedIn = async (
     (method, params) => work.asApp(method, params),
     handBack,
   );
-  if (outcome !== 'expired' || quitting) return;
+  if (outcome !== 'expired' || leaving.quitting) return;
   console.warn('[link] a sign-in came back, but it wasn’t taken');
   await openPage(
     { path: '/settings/account' },
@@ -2290,7 +2339,7 @@ const signedIn = async (
  * the core, which can't be asked to show it with nothing to hold.
  */
 const showLauncher = (): void => {
-  if (hidden || quitting) return;
+  if (hidden || leaving.quitting) return;
   if (launcherInUse === 'native') {
     console.warn('[launcher] The native launcher can’t be shown from the app.');
     return;
@@ -2336,7 +2385,7 @@ let offeringScheme = false;
  * opens nothing.
  */
 const openDeepLink = async (raw: string): Promise<void> => {
-  if (hidden || quitting) return;
+  if (hidden || leaving.quitting) return;
   const link = parseDeepLink(raw, toolsForLinks());
   if (!link) {
     // Not echoed: it may hold a sign-in's code.
@@ -2384,7 +2433,7 @@ const openDeepLink = async (raw: string): Promise<void> => {
     }).finally(() => {
       offeringScheme = false;
     });
-    if (added === null || quitting) return;
+    if (added === null || leaving.quitting) return;
     await openPage(
       { path: '/settings/launcher', via: 'link' },
       {
@@ -2448,7 +2497,7 @@ const openDeepLink = async (raw: string): Promise<void> => {
       }),
     )
   ).flat();
-  if (quitting || window.isDestroyed()) return;
+  if (leaving.quitting || window.isDestroyed()) return;
   await openPage(
     { path: link.path, via: 'link', ...(items.length > 0 && { items }) },
     deps,
@@ -2464,7 +2513,7 @@ const openDeepLinkOrSay = (raw: string) =>
 if (!app.isPackaged && process.platform !== 'win32' && process.ppid > 1) {
   const startedBy = process.ppid;
   setInterval(() => {
-    if (process.ppid !== startedBy && !quitting) app.quit();
+    if (process.ppid !== startedBy && !leaving.quitting) app.quit();
   }, 1000).unref();
 }
 
@@ -2472,6 +2521,13 @@ if (!app.isPackaged && process.platform !== 'win32' && process.ppid > 1) {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 const appReady = app.whenReady().then(async () => {
+  // The app's own menu from the start. Until one is set, Electron shows its
+  // default one, whose Quit Offlane (and ⌘Q) ends only the app: the core,
+  // which may still be starting, would carry on and open the app again.
+  if (process.platform === 'darwin') {
+    appMenuSet = true;
+    updateAppMenu();
+  }
   // The core's own work starts, or the core is reached (and started, if
   // nothing answers); asking the person, if it can't be, whether to try
   // again or quit. What this Mac can do is asked again on coming back to
@@ -2479,11 +2535,16 @@ const appReady = app.whenReady().then(async () => {
   coldStart.mark('workStart');
   const workStarted = await work.start();
   coldStart.mark('workDone');
+  // Quit Offlane may have been chosen meanwhile, and the core joined only to
+  // be asked. Nothing more starts until it is known whether Offlane stays.
+  if (await quitFlow.decided()) return;
   if (!workStarted) {
-    app.quit();
+    // Quit, chosen as the core couldn't be reached: one still starting goes
+    // too.
+    if (!leaving.quitting) quitOfflane();
     return;
   }
-  if (quitting) return;
+  if (leaving.quitting) return;
   try {
     rmSync(quitNoticeFile, { force: true });
   } catch (error) {
@@ -2550,7 +2611,12 @@ const appReady = app.whenReady().then(async () => {
     // registered again if so. Not waited for.
     if (loginKind === 'core') {
       const uid = process.getuid?.() ?? -1;
-      reloadCoreAgent(app, () => agentLoaded(uid, runProgram))
+      reloadCoreAgent(app, async () => {
+        const loaded = await agentLoaded(uid, runProgram);
+        // Registering it starts a core at once, which a quit chosen
+        // meanwhile would leave behind.
+        return quitFlow.underWay || leaving.quitting ? null : loaded;
+      })
         .then((found) => {
           if (found === 'registered') {
             console.log(
@@ -2583,15 +2649,18 @@ const appReady = app.whenReady().then(async () => {
     background,
   });
   if (nativeLauncher && plan.native) {
-    try {
-      await nativeLauncher.open();
-      launcherInUse = 'native';
-    } catch (error) {
-      console.error(
-        '[launcher] the native launcher couldn’t be opened; using the app’s own:',
-        error,
-      );
-    }
+    launcherOpening = nativeLauncher.open().then(
+      () => {
+        launcherInUse = 'native';
+      },
+      (error: unknown) => {
+        console.error(
+          '[launcher] the native launcher couldn’t be opened; using the app’s own:',
+          error,
+        );
+      },
+    );
+    await launcherOpening;
   }
   // One left running with the app's own chosen is looked for while the
   // window opens, and gone before the app's panel asks for the hotkey.
@@ -2604,7 +2673,7 @@ const appReady = app.whenReady().then(async () => {
           );
         })
       : Promise.resolve();
-  if (quitting) return;
+  if (leaving.quitting) return;
   if (launcherInUse === 'native' && plan.quitApp && !showJobArg(process.argv)) {
     app.quit();
     return;
@@ -2663,7 +2732,7 @@ const appReady = app.whenReady().then(async () => {
     startWindowHeld = true;
   }
   await strayQuit;
-  if (quitting) return;
+  if (leaving.quitting) return;
   // The launcher (./launcher): its floating panel, created hidden, and
   // the ⌥Space hotkey that shows it, joined to the core's launcher in this
   // process or over its socket.
@@ -2671,7 +2740,7 @@ const appReady = app.whenReady().then(async () => {
   // The colour schemes are asked for before the panel is made, so its glass
   // is made in the appearance it will be drawn in.
   await schemes.refresh();
-  if (quitting) return;
+  if (leaving.quitting) return;
   launcherGlass.follow(schemes.mode());
   // macOS going dark or light, for a launcher that follows it.
   if (process.platform === 'darwin') {
@@ -2686,7 +2755,7 @@ const appReady = app.whenReady().then(async () => {
         startTrace: coldStart,
         ipcMain: pageIpc,
         registry,
-        isQuitting: () => quitting,
+        isQuitting: () => leaving.quitting,
         getMainWindow: () => mainWindow,
         wantedWindow,
         createMainWindow: createWindow,
@@ -2786,15 +2855,13 @@ const appReady = app.whenReady().then(async () => {
       `[pad] Couldn't register ${PAD_HOTKEY}: another app holds it, or macOS refused it.`,
     );
   }
-  if (process.platform === 'darwin') {
-    appMenuSet = true;
-    updateAppMenu();
-  }
+  // The launcher is there now, for the Window menu to show.
+  updateAppMenu();
   // Over the core's socket the panel is made once the core has said so:
   // waited for, a little, before deciding whether it can be reached.
   if (background && launcher) {
     await Promise.race([launcher.joined, later(LAUNCHER_JOIN_MS)]);
-    if (quitting) return;
+    if (leaving.quitting) return;
   }
   if (background && !launcher?.reachable()) {
     createWindow();
@@ -2804,7 +2871,7 @@ const appReady = app.whenReady().then(async () => {
   // running, the window is brought forward. Asking the core takes a moment,
   // so quitting may have begun by the time it answers.
   openedFiles.ready((files) => {
-    if (hidden || quitting) return;
+    if (hidden || leaving.quitting) return;
     const taker = launcher;
     // The window held back as the app started is counted as shown then, if
     // it opens now.
@@ -2814,7 +2881,7 @@ const appReady = app.whenReady().then(async () => {
       files,
       taker ? (given) => taker.take(given) : null,
       () => {
-        if (quitting) return;
+        if (leaving.quitting) return;
         if (fromStart) windowShown('start');
         keepWindow();
         if (!mainWindow) createWindow();
@@ -2849,6 +2916,8 @@ const appReady = app.whenReady().then(async () => {
   // again. Not by counting windows: the launcher's hidden panel is always
   // one.
   app.on('activate', () => {
+    // A window opened now would hold up a quit, or an update.
+    if (leaving.quitting) return;
     // The Dock icon was clicked: the window opens, or comes forward unless
     // it was in front already.
     keepWindow();
@@ -2867,90 +2936,43 @@ let launcher: Launcher | null = null;
 /** The capture cards, once started with the launcher. */
 let captureScreen: CaptureScreen | null = null;
 
-/** The longest a quit may take, a SIGTERM's included: over the socket the
- *  app only lets go of the core, whatever the core does; in this process
- *  the core's shutdown is given the time it asks for. */
-const QUIT_WITHIN = quitWithinMs(coreMode === 'socket', SHUTDOWN_MS);
-
-/** Quitting: once before-quit has come, and once the core's shutdown is
- *  done (see will-quit below). */
-let quitting = false;
-/** Ends the app if quitting takes too long, from when it was first asked. */
-let quitBy: ReturnType<typeof setTimeout> | undefined;
-let coreStopped = false;
-
-/** Stops the core's work (in this process), or lets go of the core (over
- *  its socket), then quits for good: once, however asked. */
-const stopCoreThenQuit = (quit: () => void) =>
-  void waitAtMost(
-    work.leave().catch((error: unknown) => {
-      console.error('[quit] the core couldn’t be let go of:', error);
-    }),
-    QUIT_WITHIN,
-  ).then((settled) => {
-    if (settled === 'late') {
-      console.error(`[quit] the core wasn’t let go of in ${QUIT_WITHIN} ms`);
+/** Whether the app is quitting, and how it goes: as it is quit, and as an
+ *  update is installed (see leaving.ts). The longest a quit may take, a
+ *  SIGTERM's included: over the socket the app only lets go of the core,
+ *  whatever the core does; in this process the core's shutdown is given the
+ *  time it asks for. */
+const leaving = new Leaving({
+  // In this process the core's jobs stop, its downloads stop keeping their
+  // .part files (yt-dlp and ffmpeg run in their own process group, so they
+  // would otherwise keep writing), and what it keeps is written. Over the
+  // socket, the app's connections close and the core carries on.
+  leaveCore: () => work.leave(),
+  holdForPage: (event, again) => pageSaves.hold(event, again),
+  // The screen's part. The launcher's hotkey goes first, so other apps can
+  // have it at once; the windows then close.
+  begin: () => {
+    endPageRecovery();
+    try {
+      unregisterHotkeys();
+    } catch (error) {
+      console.error('[quit] hotkeys failed:', error);
     }
-    coreStopped = true;
-    quit();
-  });
-
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
-app.on('window-all-closed', () => {
-  // Quitting, Electron closes the windows and quits without this event;
-  // it comes anyway when the quit began with a SIGTERM (as `npm start`
-  // sends to restart the app once main is rebuilt, and macOS at logout),
-  // and Electron may then go no further. The core still stops as it would
-  // have, then the app ends.
-  if (quitting) {
-    stopCoreThenQuit(() => app.exit(0));
-    return;
-  }
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+    // A recording goes on in the core, which keeps it; its bar goes. So do
+    // the capture cards, and the pins, which the core keeps.
+    recordScreen.close();
+    captureScreen?.stop();
+  },
+  quitApp: () => app.quit(),
+  exitApp: () => app.exit(0),
+  quitWithinMs: quitWithinMs(coreMode === 'socket', SHUTDOWN_MS),
+  endsWithWindows: process.platform !== 'darwin',
 });
 
-// Quitting begins: the screen's part. The launcher's hotkey goes first, so
-// other apps can have it at once; the windows then close.
-app.on('before-quit', (event) => {
-  if (quitting) return;
-  // However the steps go, the app is gone soon after it is asked to quit:
-  // never a closed window with the app still in the Dock.
-  quitBy ??= setTimeout(() => {
-    console.error(`[quit] still running after ${QUIT_WITHIN} ms; exiting`);
-    app.exit(0);
-  }, QUIT_WITHIN);
-  // The page's last change is saved first, while its window is there.
-  if (pageSaves.hold(event, () => app.quit())) return;
-  quitting = true;
-  endPageRecovery();
-  try {
-    unregisterHotkeys();
-  } catch (error) {
-    console.error('[quit] hotkeys failed:', error);
-  }
-  // A recording goes on in the core, which keeps it; its bar goes.
-  recordScreen.close();
-});
-
-// The windows have closed: the core's shutdown, which for now quitting the
-// app still asks for while the core runs in this process. Its jobs stop,
-// its downloads stop keeping their .part files (yt-dlp and ffmpeg run in
-// their own process group, so they would otherwise keep writing), and what
-// it keeps is written; then the app ends. Over the socket, the app's
-// connections close and the core carries on.
-// It ends with exit rather than quit: a quit asked for while this one is
-// held is ignored, and the app would wait for the stop above. Hung off
-// this event, which a SIGTERM also brings, rather than a signal handler of
-// its own, which Electron never runs.
-app.on('will-quit', (event) => {
-  if (coreStopped) return;
-  event.preventDefault();
-  stopCoreThenQuit(() => app.exit(0));
-});
+// Hung off Electron's events, which a SIGTERM also brings, rather than a
+// signal handler of the app's own, which Electron never runs.
+app.on('window-all-closed', () => leaving.windowAllClosed());
+app.on('before-quit', (event) => leaving.beforeQuit(event));
+app.on('will-quit', (event) => leaving.willQuit(event));
 
 // Cmd+W with only the pinned Home tab left.
 pageIpc.on(APP_IPC.quit, closeWindows);

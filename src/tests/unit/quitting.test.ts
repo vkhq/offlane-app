@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import {
@@ -9,6 +11,7 @@ import {
   quitAnswerOf,
   quitChosen,
   QuitFlow,
+  type QuitFlowDeps,
   quitQuestion,
   QUIT_WITHIN_MS,
   quitWithinMs,
@@ -82,11 +85,24 @@ describe('what Quit Offlane asks', () => {
   });
 });
 
+/** What a flow is given beyond what a test is about: a core and a launcher
+ *  that go when told, and windows that may close. */
+const willing: Pick<
+  QuitFlowDeps,
+  'holdStarts' | 'coreGone' | 'reopenLauncher' | 'readyForUpdate'
+> = {
+  holdStarts: () => {},
+  coreGone: async () => true,
+  reopenLauncher: async () => {},
+  readyForUpdate: async () => true,
+};
+
 /** A quit flow over a fake core: what it asked, and what it did, in order. */
 function setUp(answers: unknown[], choose: boolean | (() => Promise<boolean>)) {
   const steps: string[] = [];
   const asked: QuitWords[] = [];
   const flow = new QuitFlow({
+    ...willing,
     ask: async (force) => {
       steps.push(force ? 'ask with force' : 'ask');
       return answers.shift();
@@ -163,6 +179,7 @@ describe('Quit Offlane', () => {
   test('a native launcher that won’t quit doesn’t keep the app', async () => {
     const steps: string[] = [];
     const flow = new QuitFlow({
+      ...willing,
       ask: async () => ({ stopped: true }),
       confirm: async () => true,
       leave: async () => {
@@ -183,6 +200,7 @@ describe('Quit Offlane', () => {
   test('a core that can’t be asked rejects, and nothing is quit by the flow', async () => {
     const steps: string[] = [];
     const flow = new QuitFlow({
+      ...willing,
       ask: async () => {
         throw new Error('away');
       },
@@ -237,6 +255,7 @@ describe('the core quitting (core:quitting)', () => {
     const steps: string[] = [];
     let flow: QuitFlow;
     flow = new QuitFlow({
+      ...willing,
       // The topic comes before the answer is taken in.
       ask: async () => {
         flow.coreQuitting();
@@ -254,12 +273,307 @@ describe('the core quitting (core:quitting)', () => {
   });
 });
 
+describe('Quit Offlane, chosen in a menu', () => {
+  test('a core that can’t be asked: the launcher and the app quit, and the log says why', async () => {
+    const steps: string[] = [];
+    let held = false;
+    const flow = new QuitFlow({
+      ...willing,
+      holdStarts: (on) => void (held = on),
+      ask: async () => {
+        throw new Error('away');
+      },
+      confirm: async () => assert.fail('asked the person'),
+      leave: async () => void steps.push('leave'),
+      quitLauncher: async () => void steps.push('quit launcher'),
+      quitApp: () => void steps.push('quit app'),
+      log: (line) => void steps.push(line),
+    });
+    await flow.choose();
+    assert.match(steps[0], /quits without it.*away/);
+    assert.deepEqual(steps.slice(1), ['leave', 'quit launcher', 'quit app']);
+    // The app may take a moment to go, and starts no core in it.
+    assert.equal(held, true);
+  });
+
+  test('chosen as the app starts, the start waits until it is decided', async () => {
+    let answer: (answer: unknown) => void = () => {};
+    const make = (choose: boolean) =>
+      new QuitFlow({
+        ...willing,
+        ask: (force) =>
+          force
+            ? Promise.resolve({ stopped: true })
+            : new Promise((resolve) => (answer = resolve)),
+        confirm: async () => choose,
+        leave: async () => {},
+        quitLauncher: async () => {},
+        quitApp: () => {},
+        log: () => {},
+      });
+    for (const quits of [true, false]) {
+      const flow = make(quits);
+      // With none chosen, the start isn't held up.
+      assert.equal(await flow.decided(), false);
+      void flow.choose();
+      let decided: boolean | null = null;
+      const waiting = flow.decided().then((leaving) => (decided = leaving));
+      // Chosen again meanwhile, it is still the one quit.
+      void flow.choose();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(decided, null);
+      answer({ stopped: false, jobs: 1, downloads: 0 });
+      await waiting;
+      assert.equal(decided, quits);
+    }
+  });
+});
+
+/** A quit for an update over fakes, each of which `over` may change: what
+ *  was done, in order. */
+function update(over: Partial<QuitFlowDeps> = {}, answers?: unknown[]) {
+  const steps: string[] = [];
+  const left = answers ?? [{ stopped: true }];
+  const flow = new QuitFlow({
+    holdStarts: (on) => void steps.push(on ? 'hold starts' : 'let start'),
+    ask: async (force) => {
+      steps.push(force ? 'ask with force' : 'ask');
+      return left.shift();
+    },
+    confirm: async () => {
+      steps.push('confirm');
+      return true;
+    },
+    leave: async () => void steps.push('leave'),
+    quitLauncher: async () => void steps.push('quit launcher'),
+    quitApp: () => void steps.push('quit app'),
+    coreGone: async () => {
+      steps.push('wait for core');
+      return true;
+    },
+    reopenLauncher: async () => void steps.push('reopen launcher'),
+    readyForUpdate: async () => {
+      steps.push('windows may close');
+      return true;
+    },
+    log: () => {},
+    ...over,
+  });
+  return { flow, steps, install: () => void steps.push('install') };
+}
+
+describe('a quit for an update', () => {
+  const inOrder = [
+    'quit launcher',
+    'wait for core',
+    'windows may close',
+    'install',
+  ];
+
+  test('the core, the launcher, the core’s process, the windows, then the install', async () => {
+    const { flow, steps, install } = update();
+    assert.deepEqual(await flow.quitForUpdate(install), { installing: true });
+    assert.deepEqual(steps, ['hold starts', 'ask', ...inOrder]);
+    assert.equal(flow.leaving, true);
+    // Asked again, it isn't installed twice.
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'quitting',
+    });
+    assert.equal(steps.filter((step) => step === 'install').length, 1);
+  });
+
+  test('with work under way the person is asked, as by Quit Offlane', async () => {
+    const { flow, steps, install } = update({}, [
+      { stopped: false, jobs: 1, downloads: 0 },
+      { stopped: true },
+    ]);
+    assert.deepEqual(await flow.quitForUpdate(install), { installing: true });
+    assert.deepEqual(steps, [
+      'hold starts',
+      'ask',
+      'confirm',
+      'ask with force',
+      ...inOrder,
+    ]);
+  });
+
+  test('Cancel leaves everything as it was, and it can be asked for again', async () => {
+    const answers = [
+      { stopped: false, jobs: 1, downloads: 0 },
+      { stopped: true },
+    ];
+    const { flow, steps, install } = update(
+      { confirm: async () => false },
+      answers,
+    );
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'cancelled',
+    });
+    // Nothing but the question: no force, no launcher, no window.
+    assert.deepEqual(steps, ['hold starts', 'ask', 'let start']);
+    assert.equal(flow.leaving, false);
+    assert.deepEqual(await flow.quitForUpdate(install), { installing: true });
+  });
+
+  test('a core that can’t be asked: nothing is changed or installed', async () => {
+    const { flow, steps, install } = update({
+      ask: async () => {
+        throw new Error('away');
+      },
+    });
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'core-unreachable',
+    });
+    assert.deepEqual(steps, ['hold starts', 'let start']);
+  });
+
+  test('a core that doesn’t go in time: nothing is installed, and Offlane comes back', async () => {
+    const { flow, steps, install } = update({ coreGone: async () => false });
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'still-running',
+    });
+    assert.deepEqual(steps, [
+      'hold starts',
+      'ask',
+      'quit launcher',
+      'reopen launcher',
+      'let start',
+    ]);
+    assert.equal(flow.leaving, false);
+  });
+
+  test('a native launcher that won’t quit: nothing is installed', async () => {
+    const { flow, steps, install } = update({
+      quitLauncher: async () => {
+        throw new Error('stuck');
+      },
+    });
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'still-running',
+    });
+    assert.ok(!steps.includes('install'));
+  });
+
+  test('the app quitting anyway, at logout say, isn’t given to the installer', async () => {
+    const { flow, steps, install } = update({
+      readyForUpdate: async () => false,
+    });
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'quitting',
+    });
+    assert.ok(!steps.includes('install'));
+  });
+
+  test('an install that fails quits the app, rather than leave it empty', async () => {
+    const { flow, steps } = update();
+    assert.deepEqual(
+      await flow.quitForUpdate(() => {
+        throw new Error('no update');
+      }),
+      { installing: false, why: 'install-failed' },
+    );
+    assert.equal(steps.at(-1), 'quit app');
+  });
+
+  // The core tells the app it is quitting while the app is still at it.
+  for (const moment of ['ask', 'quitLauncher', 'coreGone'] as const) {
+    test(`core:quitting during ${moment} doesn’t quit the app first`, async () => {
+      let flow: QuitFlow | null = null;
+      const answers = {
+        ask: { stopped: true },
+        quitLauncher: undefined,
+        coreGone: true,
+      };
+      const made = update({
+        [moment]: async () => {
+          flow?.coreQuitting();
+          await new Promise((resolve) => setImmediate(resolve));
+          return answers[moment];
+        },
+      });
+      flow = made.flow;
+      assert.deepEqual(await flow.quitForUpdate(made.install), {
+        installing: true,
+      });
+      assert.equal(made.steps.filter((step) => step === 'install').length, 1);
+      assert.ok(!made.steps.includes('quit app'));
+      assert.ok(!made.steps.includes('leave'));
+    });
+  }
+
+  test('core:quitting while the question is up: there is nothing left to ask, and it is installed', async () => {
+    const { flow, steps, install } = update(
+      { confirm: () => new Promise<boolean>(() => {}) },
+      [{ stopped: false, jobs: 1, downloads: 0 }],
+    );
+    const quitting = flow.quitForUpdate(install);
+    await new Promise((resolve) => setImmediate(resolve));
+    flow.coreQuitting();
+    assert.deepEqual(await quitting, { installing: true });
+    assert.deepEqual(steps, ['hold starts', 'ask', ...inOrder]);
+  });
+
+  test('Quit Offlane chosen meanwhile is done if nothing is installed', async () => {
+    for (const gone of [false, true]) {
+      let flow: QuitFlow | null = null;
+      const made = update(
+        {
+          coreGone: async () => {
+            void flow?.choose();
+            return gone;
+          },
+        },
+        [{ stopped: true }, { stopped: true }],
+      );
+      flow = made.flow;
+      await flow.quitForUpdate(made.install);
+      await flow.decided();
+      assert.equal(made.steps.includes('install'), gone);
+      assert.equal(made.steps.includes('quit app'), !gone);
+    }
+  });
+
+  test('one quit at a time: neither gets in the other’s way', async () => {
+    let answer: (quit: boolean) => void = () => {};
+    const { flow, install } = update(
+      { confirm: () => new Promise<boolean>((resolve) => (answer = resolve)) },
+      [{ stopped: false, jobs: 1, downloads: 0 }],
+    );
+    const first = flow.quitForUpdate(install);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(await flow.quit(), false);
+    assert.deepEqual(await flow.quitForUpdate(install), {
+      installing: false,
+      why: 'asking',
+    });
+    answer(false);
+    assert.deepEqual(await first, { installing: false, why: 'cancelled' });
+  });
+});
+
 test('⌘Q closes the windows, never quits, and does nothing in the launcher', () => {
   assert.equal(commandQ({ inLauncher: false }), 'close-windows');
   assert.equal(commandQ({ inLauncher: true }), 'nothing');
   for (const inLauncher of [false, true]) {
     assert.notEqual(commandQ({ inLauncher }) as string, 'quit');
   }
+});
+
+test('the app’s own menu is set before the core is reached, so its Quit Offlane is never Electron’s', () => {
+  // Electron's default menu has a Quit Offlane too, which ends only the app.
+  const main = readFileSync(
+    path.resolve(__dirname, '../../main/index.ts'),
+    'utf8',
+  );
+  const ready = main.slice(main.indexOf('app.whenReady().then('));
+  const menu = ready.indexOf('updateAppMenu();');
+  assert.ok(menu > 0 && menu < ready.indexOf('await '));
 });
 
 describe('how long a quit may take', () => {

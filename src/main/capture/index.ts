@@ -5,7 +5,7 @@
 // capture choices in Settings › Launcher. What the core tells of captures
 // comes on the app's own connection; what the cards' pages send comes on
 // the launcher page's channels, checked against the windows that sent it.
-import { app, screen } from 'electron';
+import { screen } from 'electron';
 
 import type { Effect } from 'offlane-core/shared/launcher/effects';
 import {
@@ -103,15 +103,13 @@ export function startCaptureScreen(deps: CaptureScreenDeps): CaptureScreen {
   onFrom(CAPTURE_SCREEN_IPC.act, (page, act) => {
     cards.fromPage(page.id, act);
   });
-  // Quitting the app leaves the pins to the core, which keeps them for the
-  // app's next start: their windows go without unpinning them.
-  const stop = () => {
-    cards.stop();
-    preview.stop();
-  };
-  app.once('before-quit', stop);
   return {
-    stop,
+    // Quitting the app leaves the pins to the core, which keeps them for the
+    // app's next start: their windows go without unpinning them.
+    stop: () => {
+      cards.stop();
+      preview.stop();
+    },
     cardsShown: () => cards.cardsShown(),
     goToCards: () => cards.reach(),
     panelOpen: (open) => cards.panelOpen(open),

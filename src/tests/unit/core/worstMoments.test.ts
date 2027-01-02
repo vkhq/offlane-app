@@ -417,6 +417,10 @@ describe('Stop pressed as a job finishes', () => {
             },
             quitLauncher: async () => {},
             quitApp: () => void (quitApp += 1),
+            holdStarts: () => {},
+            coreGone: async () => true,
+            reopenLauncher: async () => {},
+            readyForUpdate: async () => true,
             log: () => {},
           });
           registerBackgroundIpc({
