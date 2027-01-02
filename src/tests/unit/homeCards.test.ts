@@ -8,7 +8,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 
 import { openWindow, rest } from './tabsShell';
-import { page } from './toolPages';
+import { answers, buttons, page } from './toolPages';
 import { FakeElement, FakeEvent } from './fakeEventPage';
 
 const source = (name: string) =>
@@ -16,6 +16,9 @@ const source = (name: string) =>
 
 type Shell = Awaited<ReturnType<typeof openWindow>>;
 let shell: Shell;
+/** Has main say which tools can run, which it hasn't until then. */
+let sayReady: (ids: string[]) => void = () => {};
+answers.connected = () => new Promise((resolve) => (sayReady = resolve));
 /** What the page was asked to do with the focus and its scroll, in order. */
 let asked: string[] = [];
 /** The names drawn cut short. */
@@ -176,6 +179,117 @@ describe('the room for the focus ring', () => {
     )!;
     assert.equal(links.length, 2);
     for (const link of links) assert.match(link, /focus-visible:scroll-my-2/);
+  });
+});
+
+describe('a row scrolled sideways', () => {
+  /** How far a row can be scrolled, and what is done to one, in order. */
+  let furthest = 0;
+  let done: string[] = [];
+  const at = new WeakMap<FakeElement, number>();
+  const plainScrollTo = (proto as unknown as { scrollTo: unknown }).scrollTo;
+  const plainLeft = Object.getOwnPropertyDescriptor(proto, 'scrollLeft');
+  beforeEach(() => {
+    furthest = 2000;
+    done = [];
+    Object.defineProperty(proto, 'scrollLeft', {
+      configurable: true,
+      get(this: FakeElement) {
+        return at.get(this) ?? 0;
+      },
+    });
+    Object.assign(proto, {
+      scrollTo(this: FakeElement, { left }: { left: number }) {
+        at.set(this, Math.max(0, Math.min(left, furthest)));
+        done.push(`row to ${at.get(this)}`);
+      },
+    });
+  });
+  afterEach(() => {
+    Object.assign(proto, { scrollTo: plainScrollTo });
+    if (plainLeft) Object.defineProperty(proto, 'scrollLeft', plainLeft);
+    else Reflect.deleteProperty(proto, 'scrollLeft');
+  });
+
+  const row = () => card('crop').parentNode as FakeElement;
+  const place = () => at.get(row()) ?? 0;
+  /** Scrolls the row as the person does, which the browser then tells of. */
+  const scrollRow = (left: number) => {
+    at.set(row(), left);
+    row().dispatch(new FakeEvent('scroll', row(), null));
+  };
+  const show = async (view: string) => {
+    const [button] = buttons(shell.box, `${view} view`);
+    await shell.press(button!);
+  };
+
+  for (const [how, detail] of [
+    ['a click', 1],
+    ['Return', 0],
+  ] as const) {
+    test(`is at its place on each return after ${how}`, async () => {
+      await home();
+      assert.equal(place(), 0);
+      scrollRow(774.5);
+      for (let trip = 0; trip < 3; trip += 1) {
+        const was = row();
+        await click('crop', detail);
+        await home();
+        assert.notEqual(row(), was);
+        assert.equal(place(), 774.5);
+        // The browser tells of this too.
+        row().dispatch(new FakeEvent('scroll', row(), null));
+      }
+    });
+  }
+
+  test('is there before the focus goes to a card', async () => {
+    await home();
+    scrollRow(774);
+    await click('crop', 0);
+    asked = done = [];
+    await home();
+    assert.deepEqual(done, [
+      'row to 774',
+      'show crop nearest nearest',
+      'focus crop',
+    ]);
+  });
+
+  test('goes only as far as it can, and is kept there', async () => {
+    await home();
+    scrollRow(774);
+    await click('crop', 1);
+    furthest = 300;
+    await home();
+    assert.equal(place(), 300);
+    await click('crop', 1);
+    furthest = 2000;
+    await home();
+    assert.equal(place(), 300);
+  });
+
+  test('keeps its place while the other views show', async () => {
+    await home();
+    scrollRow(774);
+    for (const view of ['Grid', 'List']) {
+      await show(view);
+      // A row that no longer scrolls is at its start, and the browser says so.
+      if (view === 'Grid') scrollRow(0);
+      await show('Carousel');
+      assert.equal(place(), 774, view);
+    }
+  });
+
+  test('stays at its place as the tools that can run become known', async () => {
+    await home();
+    scrollRow(774);
+    done = [];
+    // The browser has the row follow the card it was at, which has moved.
+    at.set(row(), 1200);
+    sayReady(['trim', 'crop', 'mute']);
+    await rest();
+    assert.deepEqual(done, ['row to 774']);
   });
 });
 

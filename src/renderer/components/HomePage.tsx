@@ -372,14 +372,24 @@ function ToolGroupSection({
   aside?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null);
-  // Cards that can't run yet have just moved to the end, and the row follows
-  // the one it was snapped to: back to its start, where it was.
+  // How far the row is scrolled sideways, kept with the tab. In the other
+  // views it has nowhere to scroll, and its place waits for the carousel.
+  const place = useTabView<number>(`row:${group.name}`);
+  const carousel = view === 'carousel';
+  // Put back before the page is painted, and before the focus goes to a card,
+  // which the page sees to after its rows. Also as cards that can't run yet
+  // have just moved to the end, since the row follows the one it was snapped
+  // to. A row that no longer reaches its place goes as far as it can, and is
+  // kept there, so it never jumps ahead of where it was last seen.
   const known = ready !== null;
   useLayoutEffect(() => {
-    track.current?.scrollTo({ left: 0, behavior: 'instant' });
-  }, [known]);
+    const row = track.current;
+    if (!row || !carousel) return;
+    row.scrollTo({ left: place.read() ?? 0, behavior: 'instant' });
+    place.write(row.scrollLeft);
+  }, [known, carousel, place]);
   // A row shows four cards, so only a longer carousel has anywhere to scroll.
-  const scrolls = view === 'carousel' && group.tools.length > 4;
+  const scrolls = carousel && group.tools.length > 4;
 
   // One click moves a whole page: the four cards showing, plus the 24px gap,
   // less the track's 16px padding on either side.
@@ -440,6 +450,11 @@ function ToolGroupSection({
         // 24px gap, so no sliver of the next card shows past the fourth.
         <div
           ref={track}
+          onScroll={
+            carousel
+              ? (event) => place.write(event.currentTarget.scrollLeft)
+              : undefined
+          }
           className={
             view === 'grid'
               ? 'flex flex-wrap gap-6'
