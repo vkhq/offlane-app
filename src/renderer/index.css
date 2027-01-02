@@ -92,15 +92,20 @@
 }
 
 /* The shade behind the words on a Home card, over its picture: as strong as
-   --words-shade from the description's top line to the name, fading out over
-   the 20px above the name, and below, where the picture has more of its own
-   (see scripts/bake-banners.mjs). */
+   --words-shade at the top of the name, 91px up, and less and less down to
+   the last line, where the picture has more of its own (see
+   scripts/bake-banners.mjs). Above the name it eases out over 60px, or what
+   the card has there, so that no edge of it can be seen. */
 @utility words-shade {
+  height: min(151px, 100cqw);
   background-image: linear-gradient(
     to top,
-    transparent,
-    rgb(0 0 0 / var(--words-shade)) 50%,
-    rgb(0 0 0 / var(--words-shade)) calc(100% - 20px),
+    rgb(0 0 0 / calc(var(--words-shade) * 0)) 20px,
+    rgb(0 0 0 / calc(var(--words-shade) * 0.9)) 70px,
+    rgb(0 0 0 / calc(var(--words-shade) * 1)) 91px,
+    rgb(0 0 0 / calc(var(--words-shade) * 0.84)) calc(68.25px + 25%),
+    rgb(0 0 0 / calc(var(--words-shade) * 0.5)) calc(45.5px + 50%),
+    rgb(0 0 0 / calc(var(--words-shade) * 0.16)) calc(22.75px + 75%),
     transparent
   );
 }

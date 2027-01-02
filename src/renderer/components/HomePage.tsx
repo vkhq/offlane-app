@@ -557,14 +557,14 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
             corners, which would clip the description. The words keep their
             size as the card shrinks with the window, so on a small one the
             name is above the picture's own shade. A shade of the words' own
-            goes up with them, the stronger the smaller the card, so the
-            name always reads at 4.5:1. */}
+            goes up with them, the stronger the smaller the card and no more
+            than they need, so they always read at 4.5:1. */}
         <div
           className={`absolute inset-x-0 bottom-0 p-5 text-white transition-opacity duration-300 ease-out motion-reduce:transition-none ${
             !tool.banner || bannerLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <div className="words-shade absolute inset-0 [--words-shade:0.55] @min-[150px]:[--words-shade:0.4] @min-[190px]:[--words-shade:0.25]" />
+          <div className="words-shade absolute inset-x-0 bottom-0 [--words-shade:0.53] @min-[130px]:[--words-shade:0.49] @min-[150px]:[--words-shade:0.39] @min-[168px]:[--words-shade:0.32] @min-[190px]:[--words-shade:0.25]" />
           <p
             data-home-name
             className="relative truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]"
