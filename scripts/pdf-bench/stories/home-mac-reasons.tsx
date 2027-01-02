@@ -171,6 +171,8 @@ export default function HomeMacReasons() {
           onSearch={() => {}}
           onNew={() => {}}
           onStep={() => {}}
+          canBack={false}
+          canForward={false}
         />
         <HomePage />
       </div>

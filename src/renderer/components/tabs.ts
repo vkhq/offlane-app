@@ -42,6 +42,10 @@ const closedLimit = 25;
 
 export const pathOf = (tab: Tab) => tab.entries[tab.index];
 
+/** Whether the tab has a page to go back (-1) or forward (1) to. */
+export const canStep = ({ entries, index }: Tab, delta: 1 | -1) =>
+  entries[index + delta] !== undefined;
+
 /** The pinned first tab. It always shows Home and cannot be closed. */
 export const homeId = 'home';
 

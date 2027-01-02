@@ -63,6 +63,7 @@ import { AskStep } from '../usage/AskCard';
 import { useMissingToolkits, useToolkits } from '../toolkits';
 import {
   type Tab,
+  canStep,
   homeId,
   isPinned,
   pathOf,
@@ -586,6 +587,8 @@ export function AppShell({ tabbed }: { tabbed: ReturnType<typeof useTabs> }) {
         onSearch={() => setSearch('current')}
         onNew={() => toggleSearch('new-tab')}
         onStep={step}
+        canBack={canStep(active, -1)}
+        canForward={canStep(active, 1)}
       />
 
       {/* Raised over the sidebar, so the page card's shadow falls on it; the

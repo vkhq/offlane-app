@@ -108,6 +108,10 @@ function Section({
 const chrome =
   'app-no-drag grid size-7 place-items-center rounded-md text-ink/70 hover:bg-ink/5 hover:text-ink';
 
+/** Back and Forward, which are dimmed while there is nowhere to go. They are
+ *  not disabled, so the one just pressed keeps the focus as it runs out. */
+const stepButton = `${chrome} aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-faint`;
+
 /** How long the panel waits before closing, to cross the gap to it. */
 const closeDelay = 200;
 
@@ -128,6 +132,9 @@ type SidebarProps = {
   onNew: () => void;
   /** Steps back or forward through the current tab's pages. */
   onStep: (direction: 1 | -1) => void;
+  /** Whether the current tab has a page to step back to, and forward to. */
+  canBack: boolean;
+  canForward: boolean;
 };
 
 /**
@@ -146,6 +153,8 @@ export function Sidebar({
   onSearch,
   onNew,
   onStep,
+  canBack,
+  canForward,
 }: SidebarProps) {
   const { pathname } = useLocation();
   const activities = useActivities();
@@ -333,8 +342,9 @@ export function Sidebar({
             type="button"
             aria-label="Back"
             title="Back (⌘[)"
-            onClick={() => onStep(-1)}
-            className={chrome}
+            aria-disabled={!canBack}
+            onClick={() => canBack && onStep(-1)}
+            className={stepButton}
           >
             <ChevronLeft size={17} strokeWidth={1.75} />
           </button>
@@ -342,8 +352,9 @@ export function Sidebar({
             type="button"
             aria-label="Forward"
             title="Forward (⌘])"
-            onClick={() => onStep(1)}
-            className={chrome}
+            aria-disabled={!canForward}
+            onClick={() => canForward && onStep(1)}
+            className={stepButton}
           >
             <ChevronRight size={17} strokeWidth={1.75} />
           </button>
