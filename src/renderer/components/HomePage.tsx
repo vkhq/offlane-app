@@ -69,10 +69,17 @@ const NAME = '[data-home-name]';
 const cardOf = (target: EventTarget) =>
   (target as Element).closest<HTMLElement>(CARD);
 
-/** Whether a tool's name doesn't fit, and is drawn cut short. */
+/** Whether a tool's name doesn't fit, and is drawn cut short. Its text is
+ *  measured, as scrollWidth is in whole pixels and a name that is too wide by
+ *  a part of one is cut too. */
 const isNameCut = (card: HTMLElement) => {
   const name = card.querySelector(NAME);
-  return name !== null && name.scrollWidth > name.clientWidth;
+  if (!name) return false;
+  const text = document.createRange();
+  text.selectNodeContents(name);
+  return (
+    text.getBoundingClientRect().width > name.getBoundingClientRect().width
+  );
 };
 
 /**

@@ -25,9 +25,15 @@ let tip: string | null = null;
 
 const proto = FakeElement.prototype;
 const plainFocus = proto.focus;
-Object.defineProperty(proto, 'scrollWidth', {
-  get(this: FakeElement) {
-    return cut.includes(this.textContent) ? 1 : 0;
+// A name's text, which is too wide for its box by less than a pixel where it
+// is cut: the page cuts it then too.
+Object.assign(page, {
+  createRange() {
+    let text = '';
+    return {
+      selectNodeContents: (name: FakeElement) => void (text = name.textContent),
+      getBoundingClientRect: () => ({ width: cut.includes(text) ? 0.4 : 0 }),
+    };
   },
 });
 Object.assign(proto, {
