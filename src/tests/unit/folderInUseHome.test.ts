@@ -60,9 +60,14 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/** How long anything is waited for: far longer than it takes even on a
+ *  busy machine, as only a test that fails waits this long. */
+const LIMIT_MS = 30_000;
+
 /** Waits until `done` holds, a little at a time. */
 async function until(done: () => Promise<boolean>, what: string) {
-  for (let tries = 0; tries < 100; tries += 1) {
+  const end = Date.now() + LIMIT_MS;
+  while (Date.now() < end) {
     if (await done()) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -93,6 +98,7 @@ function first(node: FakeNode, tag: string): FakeElement | undefined {
 }
 
 type Props = {
+  disabled?: boolean;
   onClick?: (event: unknown) => void;
   onSubmit?: (event: unknown) => void;
 };
@@ -103,12 +109,17 @@ const propsOf = (element: FakeElement | undefined): Props => {
   )?.[1] ?? {}) as Props;
 };
 
-/** Waits for what the page asked main, and what it then drew. */
-const settle = async () => {
-  for (let at = 0; at < 5; at += 1) {
+/**
+ * Waits until the page shows what `shown` looks for. Each screen is waited
+ * for, not given a fixed time: main asks the core, which reads the folder,
+ * and with the whole suite running at once that can take far longer than
+ * it does alone.
+ */
+const untilShown = (shown: () => boolean, what: string) =>
+  until(async () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-  }
-};
+    return shown();
+  }, what);
 
 /** A press from the keyboard, which a screen always takes. */
 async function press(button: FakeElement | undefined) {
@@ -122,7 +133,6 @@ async function press(button: FakeElement | undefined) {
       preventDefault() {},
     }),
   );
-  await settle();
 }
 
 /** The card Home shows while it asks for a folder, by its words. */
@@ -241,46 +251,45 @@ describe('a folder in use already, opened from Settings with Home behind', () =>
       ),
     );
     try {
-      // Each screen is waited for, not given a fixed time: main asks the
-      // core, which reads the folder, and with the whole suite running at
-      // once that can take far longer than it does alone.
-      await until(async () => {
-        await settle();
-        return card().length === 1;
-      }, 'Home asks for a folder');
+      await untilShown(() => card().length === 1, 'Home asks for a folder');
 
       // Settings › Offlane Folder's Choose Offlane Folder…, then the folder copied.
       await act(async () => startFolderChoosing());
-      await until(async () => {
-        await settle();
-        return (
-          findAll(page.body, 'I Already Have an Offlane Folder…').length > 0
-        );
+      await untilShown(() => {
+        const button = findAll(
+          page.body,
+          'I Already Have an Offlane Folder…',
+        )[0];
+        // It can't be pressed until main has said which folder it suggests.
+        return button !== undefined && propsOf(button).disabled === false;
       }, 'Settings asks for a folder');
       await press(findAll(page.body, 'I Already Have an Offlane Folder…')[0]);
-      await until(async () => {
-        await settle();
-        return /Open Your Offlane Folder/.test(page.body.textContent ?? '');
-      }, 'the folder copied is shown');
+      await untilShown(
+        () => /Open Your Offlane Folder/.test(page.body.textContent ?? ''),
+        'the folder copied is shown',
+      );
       assert.match(page.body.textContent, /Last used on/);
 
       // Keep Both, as chosen already, and Open Folder.
       const form = first(page.body, 'form');
       await act(async () => propsOf(form).onSubmit?.({ preventDefault() {} }));
-      await settle();
       // It has no password: the screen offers to set one, and Not Now
       // ends the screens.
-      await until(async () => {
-        await settle();
-        return /Protect What’s Private/.test(page.body.textContent ?? '');
-      }, 'the folder is opened');
+      await untilShown(
+        () => /Protect What’s Private/.test(page.body.textContent ?? ''),
+        'the folder is opened',
+      );
       await press(findAll(page.body, 'Not Now').at(-1));
+      // Home asks main how the folder stands before its card goes.
+      await untilShown(
+        () => card().length === 0,
+        'Home no longer asks for a folder',
+      );
 
       const done = traced.filter(({ event }) => event === 'steps.done');
       assert.equal(done.length, 1);
       assert.notEqual(done[0].detail, 'none', 'the folder is in use');
       assert.match(page.body.textContent ?? '', /^((?!Open Your).)*$/s);
-      assert.deepEqual(card(), [], 'Home no longer asks for a folder');
     } finally {
       await act(async () => root.unmount());
     }

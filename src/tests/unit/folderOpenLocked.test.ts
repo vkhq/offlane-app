@@ -71,9 +71,14 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/** How long anything is waited for: far longer than it takes even on a
+ *  busy machine, as only a test that fails waits this long. */
+const LIMIT_MS = 30_000;
+
 /** Waits until `done` holds, a little at a time. */
 async function until(done: () => Promise<boolean>, what: string) {
-  for (let tries = 0; tries < 100; tries += 1) {
+  const end = Date.now() + LIMIT_MS;
+  while (Date.now() < end) {
     if (await done()) return;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -104,6 +109,7 @@ function first(node: FakeNode, tag: string): FakeElement | undefined {
 }
 
 type Props = {
+  disabled?: boolean;
   onChange?: (event: unknown) => void;
   onClick?: (event: unknown) => void;
   onSubmit?: (event: unknown) => void;
@@ -115,12 +121,17 @@ const propsOf = (element: FakeElement | undefined): Props => {
   )?.[1] ?? {}) as Props;
 };
 
-/** Waits for what the page asked main, and what it then drew. */
-const settle = async () => {
-  for (let at = 0; at < 5; at += 1) {
+/**
+ * Waits until the page shows what `shown` looks for. Each screen is waited
+ * for, not given a fixed time: main asks the core, which reads the folder,
+ * and with the whole suite running at once that can take far longer than
+ * it does alone.
+ */
+const untilShown = (shown: () => boolean, what: string) =>
+  until(async () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-  }
-};
+    return shown();
+  }, what);
 
 /** A press from the keyboard, which a screen always takes. */
 async function press(button: FakeElement | undefined) {
@@ -134,7 +145,6 @@ async function press(button: FakeElement | undefined) {
       preventDefault() {},
     }),
   );
-  await settle();
 }
 
 before(async () => {
@@ -243,7 +253,6 @@ describe('a folder with a password, opened with it typed', () => {
     page.body.appendChild(box);
     const root = createRoot(box as never);
     await act(async () => root.render(createElement(SettingsFolderSteps)));
-    await settle();
     /** Every screen's title, as each was drawn. */
     const titles: string[] = [];
     const look = () => {
@@ -258,10 +267,20 @@ describe('a folder with a password, opened with it typed', () => {
     try {
       // Settings › Offlane Folder's Choose Offlane Folder…, then the folder copied.
       await act(async () => startFolderChoosing());
-      await settle();
+      await untilShown(() => {
+        const button = findAll(
+          page.body,
+          'I Already Have an Offlane Folder…',
+        )[0];
+        // It can't be pressed until main has said which folder it suggests.
+        return button !== undefined && propsOf(button).disabled === false;
+      }, 'Settings asks for a folder');
       await press(findAll(page.body, 'I Already Have an Offlane Folder…')[0]);
+      await untilShown(
+        () => /This folder has a password/.test(page.body.textContent ?? ''),
+        'the folder copied is shown, with its password asked for',
+      );
       look();
-      assert.match(page.body.textContent, /This folder has a password/);
 
       // Use This Mac's, the right password, and Open Folder.
       const mine = findAll(page.body, 'Use This Mac’s')[0];
@@ -273,8 +292,7 @@ describe('a folder with a password, opened with it typed', () => {
       );
       const form = first(page.body, 'form');
       await act(async () => propsOf(form).onSubmit?.({ preventDefault() {} }));
-      await until(async () => {
-        await settle();
+      await untilShown(() => {
         look();
         // A screen that asks for a password waits for it, so the screens
         // stop there; the titles below say which it was.
