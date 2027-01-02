@@ -442,7 +442,7 @@ function Row({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center gap-4 rounded-3xl px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="flex w-full items-center gap-4 rounded-3xl px-4 py-3 text-left"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span title={title} className="truncate text-[14px] font-semibold">

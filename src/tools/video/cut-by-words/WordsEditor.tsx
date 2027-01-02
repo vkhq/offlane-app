@@ -106,8 +106,7 @@ const MOVES: Record<string, Move> = {
   End: 'rowEnd',
 };
 
-const field =
-  'h-7 min-w-0 rounded-lg bg-field px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/40';
+const field = 'h-7 min-w-0 rounded-lg bg-field px-2 text-[13px]';
 
 /**
  * Cut by Words' editor: the player, and beside it the transcript, read from

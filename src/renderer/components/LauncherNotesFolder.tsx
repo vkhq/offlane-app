@@ -10,7 +10,7 @@ const errorText = (error: unknown) =>
 
 /** The pattern's field, as Settings draws a short text field. */
 const field =
-  'h-7 w-40 rounded-lg bg-group px-2.5 text-right text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50 disabled:opacity-40';
+  'h-7 w-40 rounded-lg bg-group px-2.5 text-right text-[13px] select-text placeholder:text-ink-faint disabled:opacity-40';
 
 /**
  * Settings › Launcher › Notes Folder: the folder of Markdown files that

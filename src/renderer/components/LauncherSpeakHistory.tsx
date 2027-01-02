@@ -304,7 +304,7 @@ export function LauncherSpeakHistory({
                 placeholder="Search"
                 aria-label="Search what you said"
                 onChange={(event) => setQuery(event.target.value)}
-                className="h-7 w-44 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+                className="h-7 w-44 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint"
               />
             </Row>
             {entries.length === 0 ? (

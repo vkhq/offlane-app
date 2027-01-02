@@ -135,7 +135,7 @@ export function PageFrame({
       // p-1.5 is THUMB_PAD, which the Board measures rows with.
       className={`flex flex-col items-center rounded-xl p-1.5 ${
         selected ? 'bg-brand-soft' : ''
-      } ${focused ? 'outline-2 outline-accent' : ''}`}
+      } ${focused ? 'focus-ring' : ''}`}
       style={{ width: box.width + 2 * THUMB_PAD }}
     >
       <div

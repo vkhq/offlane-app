@@ -1121,7 +1121,7 @@ export function TrimEditor({
                   // Its arrows are the editor's (see onKey).
                   onKeyDown={playsOnSpace(toggle)}
                   onPointerDown={(event) => follow(event, seek)}
-                  className={`pointer-events-auto absolute top-0 grid h-5 cursor-ew-resize place-items-center rounded-md bg-accent-fill text-[11px] font-semibold text-accent-ink tabular-nums shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  className={`pointer-events-auto absolute top-0 grid h-5 cursor-ew-resize place-items-center rounded-md bg-accent-fill text-[11px] font-semibold text-accent-ink tabular-nums shadow-sm ${
                     dragging ? 'opacity-0' : ''
                   }`}
                   style={{ left: tagLeft, width: tagWidth }}
@@ -1339,7 +1339,7 @@ function Handle({
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
-      className={`pointer-events-auto absolute -inset-y-0.5 grid place-items-center bg-brand text-white outline-none transition-[width] duration-100 focus-visible:ring-2 focus-visible:ring-brand/50 ${place} ${
+      className={`pointer-events-auto absolute -inset-y-0.5 grid place-items-center bg-brand text-white transition-[width] duration-100 ${place} ${
         locked ? 'cursor-default' : 'cursor-ew-resize'
       }`}
     >

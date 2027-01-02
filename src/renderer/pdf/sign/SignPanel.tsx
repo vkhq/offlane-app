@@ -259,7 +259,7 @@ export function SignPanel({
                       aria-describedby={hintId}
                       title={`Place ${info.label}`}
                       onClick={() => pick(info)}
-                      className={`flex w-full flex-col items-stretch gap-1 rounded-lg p-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+                      className={`flex w-full flex-col items-stretch gap-1 rounded-lg p-1.5 text-left ${
                         carryingId === info.id
                           ? 'bg-brand-soft ring-2 ring-brand'
                           : 'ring-1 ring-ink/10'

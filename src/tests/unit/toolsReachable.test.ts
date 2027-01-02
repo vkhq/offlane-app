@@ -1,7 +1,7 @@
 // What people who use the keyboard, VoiceOver or Reduce Motion need from the
 // screens of the media, rename, picture and text tools, checked in their
-// source so it stays true as they change: every control has a name, focus
-// rings are drawn solid, words are dark enough to read, what moves stops
+// source so it stays true as they change: every control has a name,
+// words are dark enough to read, what moves stops
 // under Reduce Motion, and a main button stays reachable while it can't be
 // pressed. The screens themselves are checked in a browser by the bench's
 // audit (`npm run pdf-bench -- --audit`), which a test here can't run.
@@ -162,14 +162,6 @@ describe('the tools’ screens, for the keyboard and VoiceOver', () => {
     assert.deepEqual(bare, []);
   });
 
-  test('a focus outline is drawn: outline-none is never left to hide it', () => {
-    const hidden = found(
-      /outline-none.*(focus|focus-visible|focus-within):outline-[0-9]/,
-      (line) => /(focus|focus-visible|focus-within):outline-solid/.test(line),
-    );
-    assert.deepEqual(hidden, []);
-  });
-
   test('a focus shown only as a faint tint is never all there is', () => {
     // A row lit at 8% can't be seen at 3:1; it needs a ring or an outline.
     const tinted = found(
@@ -177,18 +169,6 @@ describe('the tools’ screens, for the keyboard and VoiceOver', () => {
       (line) => /(focus|focus-visible|focus-within):(ring|outline)-/.test(line),
     );
     assert.deepEqual(tinted, []);
-  });
-
-  test('focus rings are solid, so they stand out at 3:1', () => {
-    const faint = found(
-      /(focus|focus-visible|focus-within):(ring|outline)-(accent|brand|ink)\/\d+/,
-    );
-    assert.deepEqual(faint, []);
-  });
-
-  test('focus is shown in the accent, never in the brand colour', () => {
-    const brand = found(/(focus|focus-visible|focus-within):ring-brand\b/);
-    assert.deepEqual(brand, []);
   });
 
   test('words are never in the faintest grey, which is 2.3:1 on white', () => {

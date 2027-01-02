@@ -485,7 +485,7 @@ function Redacting({
                       console.warn('Finding didn’t finish:', error),
                     );
                   }}
-                  className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent"
+                  className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint"
                 />
               )}
               <div className="flex items-center gap-2">
@@ -636,7 +636,7 @@ function MarkList({
                         <button
                           type="button"
                           onClick={() => onGo(thing)}
-                          className="min-w-0 flex-1 truncate px-1.5 py-0.5 text-left text-[12px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          className="min-w-0 flex-1 truncate px-1.5 py-0.5 text-left text-[12px] text-ink"
                         >
                           {said}
                         </button>
@@ -645,7 +645,7 @@ function MarkList({
                           aria-label={`Remove ${said} on Page ${labels[page] ?? page + 1}`}
                           title="Remove"
                           onClick={() => onRemove([thing.id])}
-                          className="grid size-5 shrink-0 place-items-center rounded text-ink-soft outline-none hover:text-danger focus-visible:ring-2 focus-visible:ring-accent"
+                          className="grid size-5 shrink-0 place-items-center rounded text-ink-soft hover:text-danger"
                         >
                           <Trash size={12} />
                         </button>

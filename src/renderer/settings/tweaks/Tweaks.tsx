@@ -430,7 +430,7 @@ function TextOption({
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
       }}
-      className="h-7.5 w-56 min-w-0 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+      className="h-7.5 w-56 min-w-0 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint"
     />
   );
 }

@@ -835,7 +835,7 @@ function Scrubber({
         }
       }}
       onPointerLeave={() => setHover(null)}
-      className="group/bar relative mt-3 mb-2 h-4 outline-none"
+      className="group/bar relative mt-3 mb-2 h-4"
     >
       {preview && (
         <div

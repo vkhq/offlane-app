@@ -173,13 +173,6 @@ describe('words in Dark Mode', () => {
     const ratio = contrast(dark, 'brand-text', 'raised');
     assert.ok(ratio >= 3, `brand-text on raised: ${ratio.toFixed(2)}`);
   });
-
-  test('a focus ring in the accent stands out at 3:1', () => {
-    for (const back of ['canvas', 'wash', 'group', 'field']) {
-      const ratio = contrast(dark, 'accent', back);
-      assert.ok(ratio >= 3, `accent on ${back}: ${ratio.toFixed(2)}`);
-    }
-  });
 });
 
 describe('white words on the brand’s red', () => {

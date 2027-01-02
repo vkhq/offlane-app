@@ -389,7 +389,7 @@ export function TextSettings({
                 aria-label={TEXT_COLOURS[one].name}
                 title={TEXT_COLOURS[one].name}
                 onClick={() => setColour(one)}
-                className={`size-5 rounded-full ring-offset-2 ring-offset-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent ${SWATCH_EDGE} ${TEXT_COLOURS[one].swatch} ${
+                className={`size-5 rounded-full ring-offset-2 ring-offset-canvas focus-visible:outline-offset-2 ${SWATCH_EDGE} ${TEXT_COLOURS[one].swatch} ${
                   on ? 'ring-2 ring-ink-soft' : ''
                 }`}
               />

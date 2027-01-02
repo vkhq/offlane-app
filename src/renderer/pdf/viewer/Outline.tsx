@@ -241,7 +241,7 @@ export function OutlineTree({
       aria-activedescendant={rows.length > 0 ? rowId(focused) : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="group h-full overflow-x-hidden overflow-y-auto px-1.5 pt-1 pb-3 outline-none select-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-accent"
+      className="group h-full overflow-x-hidden overflow-y-auto px-1.5 pt-1 pb-3 select-none focus-visible:-outline-offset-3"
     >
       {rows.map((row, at) => (
         <Row
@@ -300,7 +300,7 @@ const Row = memo(function Row({
           : away
             ? 'text-ink-faint'
             : 'text-ink hover:bg-ink/5'
-      } ${focused ? 'group-focus-visible:ring-1 group-focus-visible:ring-accent group-focus-visible:ring-inset' : ''}`}
+      } ${focused ? 'group-focus-visible:focus-ring group-focus-visible:-outline-offset-3' : ''}`}
       style={{ paddingLeft: row.depth * INDENT }}
     >
       {row.parent ? (

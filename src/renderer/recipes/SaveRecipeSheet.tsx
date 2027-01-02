@@ -12,15 +12,15 @@ export type ToolLook = (toolId: string) => { name: string; icon: AppIcon };
 
 /** A field for typing, as the app's sheets draw one. */
 export const fieldClass =
-  'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
+  'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint';
 
 /** A quiet button in a sheet's foot. */
 export const quietButton =
-  'h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent/50 disabled:opacity-50';
+  'h-8 rounded-lg bg-group px-3.5 text-[13px] font-medium disabled:opacity-50';
 
 /** A sheet's main button. */
 export const mainButton =
-  'h-8 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent/50 disabled:opacity-40';
+  'h-8 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas disabled:opacity-40';
 
 /**
  * A sheet over the page: a dimmed backdrop, and a panel in the app's own

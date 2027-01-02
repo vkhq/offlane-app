@@ -350,7 +350,7 @@ function AliasField({
         placeholder="Short Name"
         spellCheck={false}
         onChange={(event) => setDraft(event.target.value)}
-        className="h-7 w-32 rounded-lg bg-group px-2.5 text-right text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+        className="h-7 w-32 rounded-lg bg-group px-2.5 text-right text-[13px] select-text placeholder:text-ink-faint"
       />
     </form>
   );

@@ -235,7 +235,7 @@ describe('a name cut short', () => {
   });
 });
 
-test('a focused card keeps the browser’s own ring, in its shape', () => {
+test('a focused card keeps the window’s own ring, in its shape', () => {
   const link = /className="(card-ring group [^"]*)"/.exec(
     source('components/HomePage.tsx'),
   )![1]!;

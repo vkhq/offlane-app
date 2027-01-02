@@ -34,7 +34,7 @@ export const quietButton =
 export const linkButton =
   'shrink-0 text-[13px] font-medium text-accent-text hover:underline disabled:opacity-50';
 export const field =
-  'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] outline-none select-text focus:ring-3 focus:ring-accent';
+  'h-7.5 w-full rounded-lg bg-group px-2.5 text-[13px] select-text';
 
 /**
  * Keeps the keys inside the dialog while it is open: Escape is the

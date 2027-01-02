@@ -281,7 +281,7 @@ export function Fields({
  *  field doesn't show through, with a ring for focus, and a red one while a
  *  needed field is empty. */
 const base = (missing: boolean) =>
-  `size-full rounded-[2px] bg-paper text-paper-ink outline-none focus:ring-2 focus:ring-accent ${
+  `size-full rounded-[2px] bg-paper text-paper-ink ${
     missing ? 'ring-2 ring-red-600/70' : 'ring-1 ring-accent/40'
   }`;
 

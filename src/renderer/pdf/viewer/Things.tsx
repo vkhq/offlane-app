@@ -650,7 +650,7 @@ export function Things({
             // The focus ring shows on a chosen thing too, outside its
             // handles, so the keys can be seen to be with it and not with
             // something else that was chosen before.
-            className={`absolute touch-none outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-accent ${
+            className={`absolute touch-none select-none focus-visible:outline-offset-4 ${
               carrying ? '' : 'pointer-events-auto cursor-move'
             } ${chosen ? '' : 'hover:ring-1 hover:ring-brand/60'}`}
             style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
@@ -988,7 +988,7 @@ export function RepeatOnPages({
             aria-invalid={problem !== ''}
             aria-describedby={problemId}
             placeholder="All, or 2-5, 8"
-            className="h-7 rounded-md bg-field px-2 text-[13px] outline-none select-text focus:ring-2 focus:ring-accent"
+            className="h-7 rounded-md bg-field px-2 text-[13px] select-text"
           />
         </label>
         <p

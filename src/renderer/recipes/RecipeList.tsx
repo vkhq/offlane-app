@@ -5,7 +5,7 @@ import { quietButton, type ToolLook } from './SaveRecipeSheet';
 
 /** A row's quiet action, beside its name. */
 export const rowAction =
-  'h-7 shrink-0 rounded-lg px-2.5 text-[12px] font-medium text-ink-soft outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-accent/50';
+  'h-7 shrink-0 rounded-lg px-2.5 text-[12px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink';
 
 /** A recipe's tools as one line: "Resize Images → Compress Images". */
 export const toolsLine = (look: ToolLook, ids: readonly string[]) =>
@@ -57,7 +57,7 @@ export function RecipeList({
           <button
             type="button"
             onClick={onNew}
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas"
           >
             <Plus size={14} />
             New Recipe
@@ -93,7 +93,7 @@ export function RecipeList({
               <button
                 type="button"
                 onClick={() => onEdit(recipe.id)}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-[18px] p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-[18px] p-3 text-left"
               >
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-group text-ink">
                   <ListOrdered size={16} />
@@ -144,7 +144,7 @@ export function RecipeList({
             <button
               type="button"
               onClick={() => onReady(ready)}
-              className="flex w-full items-center gap-3 rounded-2xl bg-group/70 p-3 text-left outline-none hover:bg-group focus-visible:ring-3 focus-visible:ring-accent/50"
+              className="flex w-full items-center gap-3 rounded-2xl bg-group/70 p-3 text-left hover:bg-group"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium">

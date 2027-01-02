@@ -62,7 +62,7 @@ const nameOf = (tag: string, inner: string) =>
 
 /**
  * By keyboard and VoiceOver: every button is named and reachable, every
- * field labelled, a focus ring shown wherever the outline is taken away,
+ * field labelled, the window's focus ring never taken away,
  * and a dialog named by its title.
  */
 export function keyboardReady(html: string): void {
@@ -87,9 +87,8 @@ export function keyboardReady(html: string): void {
     assert.ok(labelled, `a field with no label: ${tag}`);
     assert.doesNotMatch(tag, /tabindex="-1"/);
   }
-  for (const [tag] of html.matchAll(/<[a-z]+\b[^>]*\boutline-none\b[^>]*>/g)) {
-    assert.match(tag, /focus(?:-visible|-within)?:(?:ring|border|bg)/, tag);
-  }
+  // The window's own ring shows wherever it isn't taken away.
+  assert.doesNotMatch(html, /\boutline-none\b/);
   for (const [tag] of html.matchAll(/<[a-z]+\b[^>]*role="dialog"[^>]*>/g)) {
     assert.match(tag, /aria-modal/);
     const title = /aria-labelledby="([^"]+)"/.exec(tag)?.[1];

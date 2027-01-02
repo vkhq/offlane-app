@@ -638,7 +638,8 @@ export function Select({
 }) {
   const chosen = options.find((option) => option.value === value);
   return (
-    <label className="relative flex shrink-0 items-center gap-1.5 pr-1 text-[13px] text-ink">
+    // The list itself can't be seen, so its ring is drawn round its words.
+    <label className="relative flex shrink-0 items-center gap-1.5 rounded-md pr-1 text-[13px] text-ink has-[:focus-visible]:focus-ring">
       <span className="truncate">{chosen?.label ?? placeholder}</span>
       <ChevronRight size={13} className="shrink-0 rotate-90 text-ink-soft" />
       <select

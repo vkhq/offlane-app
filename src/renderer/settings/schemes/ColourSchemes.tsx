@@ -400,7 +400,7 @@ function SchemeEditor({
             onChange={(event) =>
               onChange({ ...draft, name: event.target.value })
             }
-            className="h-7.5 min-w-0 flex-1 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+            className="h-7.5 min-w-0 flex-1 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint"
           />
         </label>
         <Segments
@@ -453,7 +453,7 @@ function SchemeEditor({
                       ),
                     );
                   }}
-                  className="h-6.5 w-14 shrink-0 rounded-md bg-group px-1.5 text-right text-[12px] tabular-nums outline-none select-text focus:ring-3 focus:ring-accent/50"
+                  className="h-6.5 w-14 shrink-0 rounded-md bg-group px-1.5 text-right text-[12px] tabular-nums select-text"
                 />
                 <span
                   aria-hidden

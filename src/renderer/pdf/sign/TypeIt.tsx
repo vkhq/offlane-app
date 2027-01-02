@@ -150,7 +150,7 @@ export function TypeIt({
         autoComplete="off"
         value={text}
         onChange={(event) => onText(cleanTyped(event.target.value))}
-        className="h-8 rounded-lg bg-field px-2.5 text-[13px] outline-none placeholder:text-ink-faint focus-visible:ring-3 focus-visible:ring-accent"
+        className="h-8 rounded-lg bg-field px-2.5 text-[13px] placeholder:text-ink-faint"
       />
       <div
         role="radiogroup"
@@ -186,11 +186,11 @@ export function TypeIt({
                 )
                   element.focus();
               }}
-              className={`flex h-12 min-w-0 items-center rounded-lg bg-paper px-3 leading-none outline-none ${
+              className={`flex h-12 min-w-0 items-center rounded-lg bg-paper px-3 leading-none ${
                 chosen
                   ? 'ring-2 ring-brand'
                   : 'ring-1 ring-line hover:ring-field-strong'
-              } focus-visible:ring-3 focus-visible:ring-accent`}
+              }`}
             >
               {/* Hand faces reach far above and below their line: the
                   padding gives the clipping box room for them, and the

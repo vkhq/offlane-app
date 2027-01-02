@@ -317,7 +317,7 @@ export function Editor({
               seek(at(event));
             }
           }}
-          className="h-16 min-w-0 flex-1 rounded-lg bg-group outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="h-16 min-w-0 flex-1 rounded-lg bg-group"
         >
           <Wave
             peaks={peaks}
@@ -452,7 +452,7 @@ export function Editor({
                 setNaming(null);
               }
             }}
-            className="h-7 min-w-0 flex-1 rounded-lg bg-field px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="h-7 min-w-0 flex-1 rounded-lg bg-field px-2.5 text-[13px]"
           />
           <button type="submit" className={goButton}>
             Rename ↵

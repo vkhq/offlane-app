@@ -212,11 +212,12 @@ export function FoundCard({
           className="pointer-events-none absolute -inset-x-6 -inset-y-4 size-[calc(100%+3rem)] max-w-none animate-[fade-in_600ms_ease-out] object-cover opacity-25 blur-3xl saturate-125"
         />
       )}
-      {/* Lifted on a drop shadow, which follows the card's corners. The
+      {/* Lifted on a drop shadow, which follows the card's corners, as the
+          focus ring does. The
           corners are a squircle by corner-shape, not the squircle mask,
           which would stretch with a box that isn't square. */}
       <div className="drop-shadow-[0_12px_14px_rgb(0_0_0/0.16)]">
-        <div className="relative aspect-(--ratio) overflow-hidden rounded-[48px] bg-group">
+        <div className="relative aspect-(--ratio) overflow-hidden rounded-[48px] bg-group group-focus-visible:focus-ring">
           {thumbnail && (
             <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none">
               <img

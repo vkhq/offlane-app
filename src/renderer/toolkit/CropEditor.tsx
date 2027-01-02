@@ -253,7 +253,7 @@ export function CropEditor({
                   onPointerDown={drag('move')}
                   onKeyDown={nudge('move')}
                   onDoubleClick={reset}
-                  className={`absolute ring-1 ring-white/90 outline-none focus-visible:ring-2 focus-visible:ring-brand ${locked ? '' : 'cursor-move'}`}
+                  className={`absolute ring-1 ring-white/90 ${locked ? '' : 'cursor-move'}`}
                   style={onScreen(box)}
                 >
                   {held !== null && (
@@ -282,7 +282,7 @@ export function CropEditor({
                         aria-valuetext={sizeLabel(box)}
                         onPointerDown={drag(handle)}
                         onKeyDown={nudge(handle)}
-                        className={`absolute border-brand bg-brand outline-none drop-shadow-sm before:absolute before:-inset-2 focus-visible:ring-2 focus-visible:ring-brand/50 ${handleShape(handle)} ${handle.cursor}`}
+                        className={`absolute border-brand bg-brand drop-shadow-sm before:absolute before:-inset-2 ${handleShape(handle)} ${handle.cursor}`}
                         style={handleStyle(handle, 0)}
                       />
                     ))}

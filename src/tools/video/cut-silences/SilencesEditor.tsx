@@ -346,7 +346,7 @@ export function SilencesEditor({ media, values }: ToolEditorProps) {
               aria-valuenow={time}
               aria-valuetext={`${clock(time)}${inCut ? ', in a part that would be cut' : ''}`}
               onKeyDown={onKey}
-              className="absolute inset-y-0 -ml-px w-0.5 bg-accent outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="absolute inset-y-0 -ml-px w-0.5 bg-accent"
               style={{ left: x(time) }}
             />
           ) : null}

@@ -1,7 +1,7 @@
 // What people who use the keyboard, a screen reader or larger text need from
 // the PDF screens, checked in their source so it stays true as they change:
-// focus rings that are drawn and can be seen, text that can be read,
-// movement that Reduce Motion stops, and a main button the keyboard reaches.
+// text that can be read, movement that Reduce Motion stops, and a main button
+// the keyboard reaches.
 // The screens themselves are checked in a browser by the bench's audit
 // (`npm run pdf-bench -- --audit`), which a test here can't run.
 
@@ -46,32 +46,6 @@ function found(
 describe('the PDF screens, for the keyboard and screen readers', () => {
   test('there are screens to look at', () => {
     assert.ok(screens().length > 50);
-  });
-
-  test('a focus outline is drawn: outline-none is never left to hide it', () => {
-    // outline-none sets the outline's style to none through the variable
-    // that a width class such as focus-visible:outline-2 reads, so the
-    // focus would show nothing unless the style is set again.
-    const hidden = found(
-      /outline-none.*(focus|focus-visible|focus-within):outline-[0-9]/,
-      (line) => /(focus|focus-visible|focus-within):outline-solid/.test(line),
-    );
-    assert.deepEqual(hidden, []);
-  });
-
-  test('focus rings are solid, so they stand out at 3:1', () => {
-    // Half see-through, the accent is about 2:1 on white.
-    const faint = found(
-      /(focus|focus-visible|focus-within):(ring|outline)-(accent|brand|ink)\/\d+/,
-    );
-    assert.deepEqual(faint, []);
-  });
-
-  test('focus is shown in the accent, never in the brand colour', () => {
-    // Brand is what is chosen and the main button's colour, so a brand
-    // ring couldn't be told from either.
-    const brand = found(/(focus|focus-visible|focus-within):ring-brand\b/);
-    assert.deepEqual(brand, []);
   });
 
   test('words are never in the faintest grey, which is 2.3:1 on white', () => {

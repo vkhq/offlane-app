@@ -86,7 +86,7 @@ const dangerButton = brandGoButton;
 
 /** A password field, as the other Settings fields are drawn. */
 const fieldClass =
-  'h-7 w-52 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
+  'h-7 w-52 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint';
 
 /** The actions whose answer is said by their button, rather than under
  *  the folder's own section at the top, which may be scrolled out of view:

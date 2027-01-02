@@ -4,7 +4,7 @@ import type { AppIcon } from './icons';
 
 /** A sidebar row's band, before any shading. */
 const plainRow =
-  'app-no-drag flex h-8.5 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50';
+  'app-no-drag flex h-8.5 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-ink';
 
 /**
  * A sidebar row's look: a rounded band inset from the sidebar's edges. The

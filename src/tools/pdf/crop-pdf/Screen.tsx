@@ -428,7 +428,7 @@ function Choices<T extends string>({
           aria-checked={index === at}
           tabIndex={index === at ? 0 : -1}
           onClick={() => onChoose(option.id)}
-          className={`h-6.5 flex-1 rounded-md text-[12px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+          className={`h-6.5 flex-1 rounded-md text-[12px] font-medium ${
             index === at ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
           }`}
         >
@@ -459,7 +459,7 @@ function PagesField({
         maxLength={4000}
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
-        className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent"
+        className="h-7.5 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint"
       />
       {problem && (
         <p role="status" className="text-[12px] text-danger">
@@ -531,7 +531,7 @@ function MarginField({
   return (
     <label className="flex flex-col gap-1 text-[12px] text-ink-soft">
       {label}
-      <span className="flex h-7.5 items-center rounded-lg bg-group pr-2.5 focus-within:ring-3 focus-within:ring-accent">
+      <span className="flex h-7.5 items-center rounded-lg bg-group pr-2.5 has-[input:focus-visible]:focus-ring">
         <input
           inputMode="decimal"
           value={shown}

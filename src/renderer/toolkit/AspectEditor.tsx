@@ -300,7 +300,7 @@ export function AspectEditor({
                 onDoubleClick={() =>
                   !locked && onChange({ cropX: -1, cropY: -1 })
                 }
-                className={`absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(0_0_0/0.55)] ring-2 ring-white outline-none focus-visible:ring-brand ${locked ? '' : 'cursor-grab active:cursor-grabbing'} ${motion}`}
+                className={`absolute rounded-[6px] shadow-[0_0_0_9999px_rgb(0_0_0/0.55)] ring-2 ring-white ${locked ? '' : 'cursor-grab active:cursor-grabbing'} ${motion}`}
                 style={{
                   left: part.x * scale,
                   top: part.y * scale,

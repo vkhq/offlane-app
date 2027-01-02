@@ -251,7 +251,7 @@ const title =
   'flex cursor-default flex-col items-start rounded-[12px] px-2.5 py-2 text-left whitespace-nowrap enabled:hover:bg-ink/[0.07] aria-expanded:bg-ink/[0.12] disabled:opacity-50';
 /** A field inside a menu: a row of its own, as wide as the menu. */
 const field =
-  'h-[26px] w-full min-w-0 rounded-[7px] bg-canvas/80 px-2 text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent disabled:bg-transparent';
+  'h-[26px] w-full min-w-0 rounded-[7px] bg-canvas/80 px-2 text-ink select-text placeholder:text-ink-faint disabled:bg-transparent';
 
 /** What an option is set to, as its title's tooltip says it. */
 function shownValue(setting: Setting, value: SettingValue) {

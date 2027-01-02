@@ -39,7 +39,7 @@ type Said = { error: boolean; words: string };
 // No width here: each field gives its own where it is used, as two width
 // classes on one element leave which one wins to the stylesheet's order.
 const field =
-  'rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50';
+  'rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint';
 
 /** A line under a section: an error at once, anything else when it comes. */
 function Status({ said }: { said: Said | null }) {

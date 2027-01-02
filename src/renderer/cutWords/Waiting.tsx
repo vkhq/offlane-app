@@ -14,7 +14,7 @@ export type Loaded =
   | { kind: 'ready'; words: FileWords };
 
 /** A quiet button of Cut by Words' editor, with its focus ring. */
-export const toolButton = `${smallButton} hover:bg-ink/5 hover:text-ink disabled:text-ink-faint disabled:hover:bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-accent/40`;
+export const toolButton = `${smallButton} hover:bg-ink/5 hover:text-ink disabled:text-ink-faint disabled:hover:bg-transparent`;
 
 /**
  * Where the transcript goes until its words are read: reading, none kept

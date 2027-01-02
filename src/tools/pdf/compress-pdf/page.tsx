@@ -233,7 +233,7 @@ function Comparison({ doc, preset }: { doc: ReadyDoc; preset: PresetName }) {
               }
             }}
             onBlur={leave}
-            className="h-6 w-10 rounded-md bg-field text-center text-[12px] text-ink tabular-nums outline-none focus:ring-3 focus:ring-accent"
+            className="h-6 w-10 rounded-md bg-field text-center text-[12px] text-ink tabular-nums"
           />
           <span className="tabular-nums">of {pages.length}</span>
           <button
@@ -413,7 +413,7 @@ function TargetSize({
           aria-invalid={problem !== ''}
           aria-describedby={problem ? problemId : undefined}
           onChange={(event) => onText(event.target.value)}
-          className="h-7.5 min-w-0 flex-1 rounded-lg bg-group px-2.5 text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent"
+          className="h-7.5 min-w-0 flex-1 rounded-lg bg-group px-2.5 text-[13px] select-text placeholder:text-ink-faint"
         />
         <button
           type="button"

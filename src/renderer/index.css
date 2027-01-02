@@ -154,6 +154,22 @@
   }
 }
 
+/* The one focus ring: Chromium's own, 2px in the focus colour with a 1px edge
+   of white, or near-black in Dark Mode, round it. Everything that takes the
+   keys has it by itself, in its own shape, so no part draws one: a part only
+   moves it, with an outline offset, where it would be cut off. */
+@layer base {
+  :focus-visible {
+    outline-color: var(--color-focus);
+  }
+}
+
+/* The same ring on a box that stands for what has the focus, as round a field
+   and the words beside it, or the row the arrows are on. */
+@utility focus-ring {
+  outline: auto 1px var(--color-focus);
+}
+
 /* A link inside the app shows the arrow, like the rest of a Mac window;
    only a link to a web page keeps the pointing hand. Chromium's own
    stylesheet gives every link the hand, and a link's insides inherit it,

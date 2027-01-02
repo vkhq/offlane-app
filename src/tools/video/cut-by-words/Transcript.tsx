@@ -123,7 +123,7 @@ export function Transcript({
       onScroll={onScroll}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
-      className="h-105 touch-none overflow-y-auto rounded-lg bg-canvas px-3 py-2 text-[14px] text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="h-105 touch-none overflow-y-auto rounded-lg bg-canvas px-3 py-2 text-[14px] text-ink select-none"
     >
       <div ref={above} aria-hidden />
       {drawn.map((row) => {
@@ -168,7 +168,7 @@ export function Transcript({
                     fixed && !struck && 'text-accent-text',
                     saying === index &&
                       'underline decoration-flow decoration-2 underline-offset-4',
-                    focus === index && 'ring-1 ring-accent/60',
+                    focus === index && 'focus-ring',
                   ]
                     .filter(Boolean)
                     .join(' ')}

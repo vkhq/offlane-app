@@ -143,7 +143,7 @@ export function MoveTo({
             onChange={(event) => setNumber(event.target.value)}
             aria-invalid={problem !== '' && needsNumber}
             aria-describedby={problemId}
-            className="h-7 w-16 rounded-md bg-field px-2 text-[13px] tabular-nums outline-none select-text focus:ring-2 focus:ring-accent disabled:text-ink-faint"
+            className="h-7 w-16 rounded-md bg-field px-2 text-[13px] tabular-nums select-text disabled:text-ink-faint"
           />
           <span className="text-ink-soft">of {board.pages.length}</span>
         </label>

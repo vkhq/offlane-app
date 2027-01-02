@@ -57,7 +57,7 @@ export type ToolChoice = { group: string; name: string; ids: string[] };
 
 /** A step's small square button: Move Up, Move Down, Remove. */
 const stepButton =
-  'grid size-7 shrink-0 place-items-center rounded-lg text-ink-soft outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-accent/50 disabled:opacity-30';
+  'grid size-7 shrink-0 place-items-center rounded-lg text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-30';
 
 /** What a recipe does with its results, as the editor offers it. */
 const THEN_WORDS: readonly [RecipeThen, string][] = [
@@ -364,7 +364,7 @@ export function RecipeEditor({
       <button
         type="button"
         onClick={onBack}
-        className="-ml-2 flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-ink-soft outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-accent/50"
+        className="-ml-2 flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink"
       >
         <ChevronLeft size={14} />
         Recipes
@@ -382,7 +382,7 @@ export function RecipeEditor({
         maxLength={MAX_RECIPE_NAME}
         placeholder="Video for Email"
         onChange={(event) => onChange({ ...recipe, name: event.target.value })}
-        className="h-10 w-full rounded-xl bg-group px-3 font-serif text-[22px] font-semibold outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+        className="h-10 w-full rounded-xl bg-group px-3 font-serif text-[22px] font-semibold select-text placeholder:text-ink-faint"
       />
 
       <h2 className="pt-6 pb-2 text-[12px] font-semibold text-ink-soft">
@@ -418,7 +418,7 @@ export function RecipeEditor({
             onChange(addStep(recipe, tools, event.target.value));
           }
         }}
-        className="mt-2 h-9 w-full rounded-xl bg-group px-3 text-[13px] font-medium text-ink-soft outline-none focus:ring-3 focus:ring-accent/50 disabled:opacity-50"
+        className="mt-2 h-9 w-full rounded-xl bg-group px-3 text-[13px] font-medium text-ink-soft disabled:opacity-50"
       >
         <option value="">
           {recipe.steps.length === 0 ? 'Add the First Step…' : 'Add a Step…'}

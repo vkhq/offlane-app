@@ -616,9 +616,10 @@ function TabItem({
     >
       {/* The tab itself: a softly rounded box, clear until hovered and
           shaded when selected. It shrinks with its slot as the tab opens and
-          closes, clipping its contents. */}
+          closes, clipping its contents. The ring of the tab inside is drawn
+          round it, where nothing clips it. */}
       <div
-        className={`flex min-w-0 flex-1 overflow-hidden rounded-lg ${
+        className={`flex min-w-0 flex-1 overflow-hidden rounded-lg has-[[role=tab]:focus-visible]:focus-ring ${
           dragged
             ? 'tab-dragging shadow-float'
             : active

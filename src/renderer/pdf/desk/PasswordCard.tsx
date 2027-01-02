@@ -128,7 +128,7 @@ export function PasswordField({
       <label htmlFor={id} className="text-[12px] font-medium text-ink-soft">
         {label}
       </label>
-      <div className="flex h-8 items-center rounded-lg bg-group pr-1 focus-within:ring-3 focus-within:ring-accent">
+      <div className="flex h-8 items-center rounded-lg bg-group pr-1 has-[input:focus-visible]:focus-ring">
         <input
           ref={fieldRef}
           id={id}

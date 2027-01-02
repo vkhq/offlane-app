@@ -83,7 +83,7 @@ function PageTabs({
           aria-selected={tab === one}
           tabIndex={tab === one ? 0 : -1}
           onClick={() => onTab(one)}
-          className={`h-7 rounded-md px-3 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-accent/50 ${
+          className={`h-7 rounded-md px-3 text-[13px] font-medium ${
             tab === one ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
           }`}
         >

@@ -65,7 +65,7 @@ const wordsOf = (error: unknown) =>
 
 /** A choice set inside the sentence: as quiet as the words around it. */
 const inline =
-  'h-7 rounded-lg bg-group px-2 text-[13px] font-medium text-ink outline-none focus:ring-3 focus:ring-accent/50 disabled:opacity-50';
+  'h-7 rounded-lg bg-group px-2 text-[13px] font-medium text-ink disabled:opacity-50';
 
 /** How long after a change the dry run is asked for again, in ms. */
 const DRY_RUN_WAIT = 300;
@@ -144,7 +144,7 @@ export function RuleRows({
             type="button"
             data-new-row
             onClick={onNew}
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-canvas"
           >
             <Plus size={14} />
             New Rule
@@ -193,7 +193,7 @@ export function RuleRows({
                   data-row={view.rule.id}
                   aria-label={`${sentence} ${state}.`}
                   onClick={() => onEdit(view)}
-                  className="flex min-w-0 flex-1 items-start gap-3 rounded-[18px] p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-accent/50"
+                  className="flex min-w-0 flex-1 items-start gap-3 rounded-[18px] p-3 text-left"
                 >
                   <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-group text-ink">
                     <FolderOpen size={16} />
@@ -447,7 +447,7 @@ export function RuleEditor({
       <button
         type="button"
         onClick={onBack}
-        className="-ml-2 flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-ink-soft outline-none hover:bg-ink/5 hover:text-ink focus-visible:ring-3 focus-visible:ring-accent/50"
+        className="-ml-2 flex h-7 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-ink-soft hover:bg-ink/5 hover:text-ink"
       >
         <ChevronLeft size={14} />
         Folder Rules

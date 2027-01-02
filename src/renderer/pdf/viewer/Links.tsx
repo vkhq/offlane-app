@@ -287,7 +287,7 @@ const PageLinks = memo(function PageLinks({
               if (event.detail > 1) return;
               follow(place, link, index);
             }}
-            className={`absolute rounded-[2px] outline-none hover:bg-accent/10 hover:ring-1 hover:ring-accent/40 focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`absolute rounded-[2px] hover:bg-accent/10 hover:ring-1 hover:ring-accent/40 ${
               // Only a link that opens a web page (or the mail app) shows
               // the pointing hand, as links do on the Mac; one that goes to
               // a page of the PDF keeps the arrow.
@@ -413,7 +413,7 @@ export function LinkAsk({ links }: { links: Links }) {
             ref={openButton}
             type="button"
             onClick={() => answer(true)}
-            className="h-7 rounded-md bg-brand-strong px-3 text-[12px] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="h-7 rounded-md bg-brand-strong px-3 text-[12px] font-medium text-white"
           >
             {mail ? 'Write Email' : 'Open Link'}
           </button>

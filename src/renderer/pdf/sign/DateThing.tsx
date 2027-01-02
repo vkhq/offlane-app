@@ -121,7 +121,7 @@ export function DateSettings({
             // A day half typed, or cleared, isn't one: nothing changes.
             if (isDay(event.target.value)) write(event.target.value, style);
           }}
-          className="h-7 min-w-0 flex-1 rounded-md bg-field px-2 text-[13px] tabular-nums outline-none select-text focus:ring-2 focus:ring-accent"
+          className="h-7 min-w-0 flex-1 rounded-md bg-field px-2 text-[13px] tabular-nums select-text"
         />
         <button
           type="button"

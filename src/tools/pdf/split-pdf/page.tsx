@@ -533,7 +533,7 @@ function SplitBy({
   const everyId = useId();
   const sizeId = useId();
   const field =
-    'h-7 w-16 rounded-md bg-group px-2 text-[13px] tabular-nums outline-none select-text focus:ring-3 focus:ring-accent';
+    'h-7 w-16 rounded-md bg-group px-2 text-[13px] tabular-nums select-text';
   return (
     <PanelSection title="Split By">
       <div role="radiogroup" aria-label="Split By" className="flex flex-col">
@@ -761,7 +761,7 @@ function PartRow({
               event.currentTarget.blur();
             }
           }}
-          className="h-6 min-w-0 rounded-md bg-transparent px-1 text-[12px] text-ink outline-none select-text focus:bg-group focus:ring-2 focus:ring-accent"
+          className="h-6 min-w-0 rounded-md bg-transparent px-1 text-[12px] text-ink select-text focus:bg-group"
         />
         <span className="px-1 text-[11px] text-ink-soft tabular-nums">
           {counted(pages, 'page')}

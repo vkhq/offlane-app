@@ -270,7 +270,7 @@ function Swatch({
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
-      className={`size-6 shrink-0 rounded-full ring-1 ring-ink/15 ring-inset transition-shadow disabled:opacity-50 ${checked ? 'outline-2 outline-offset-2 outline-accent' : ''}`}
+      className={`size-6 shrink-0 rounded-full ring-1 ring-ink/15 ring-inset transition-shadow disabled:opacity-50 ${checked ? 'outline-2 outline-offset-2 outline-accent' : ''} focus-visible:focus-ring`}
       style={{ background }}
     />
   );
@@ -295,7 +295,7 @@ function OwnColour({
   return (
     <label
       title={label}
-      className={`relative size-6 shrink-0 overflow-hidden rounded-full bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)] ring-1 ring-ink/15 ring-inset ${checked ? 'outline-2 outline-offset-2 outline-accent' : ''} ${disabled ? 'opacity-50' : ''}`}
+      className={`relative size-6 shrink-0 overflow-hidden rounded-full bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)] ring-1 ring-ink/15 ring-inset ${checked ? 'outline-2 outline-offset-2 outline-accent' : ''} has-[:focus-visible]:focus-ring ${disabled ? 'opacity-50' : ''}`}
     >
       <input
         ref={input}

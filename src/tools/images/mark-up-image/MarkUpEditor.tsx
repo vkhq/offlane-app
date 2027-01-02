@@ -1011,7 +1011,7 @@ export function MarkUpEditor({
           picked !== null ? `${ids}-mark-${picked}` : undefined
         }
         onKeyDown={onKeyDown}
-        className="relative h-[min(68vh,680px)] overflow-auto rounded-2xl bg-group outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="relative h-[min(68vh,680px)] overflow-auto rounded-2xl bg-group"
       >
         <div className="flex min-h-full w-max min-w-full items-center justify-center p-6">
           {sheet ? (

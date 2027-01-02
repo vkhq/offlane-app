@@ -340,7 +340,7 @@ export function ResizeEditor({
                       aria-valuetext={sizeLabel(output)}
                       onPointerDown={drag(handle)}
                       onKeyDown={nudge}
-                      className={`absolute outline-none drop-shadow-sm before:absolute before:-inset-2 focus-visible:ring-2 focus-visible:ring-brand/50 ${handleShape(handle)} ${upscale ? 'border-amber-500 bg-amber-500' : 'border-brand bg-brand'} ${handle.cursor}`}
+                      className={`absolute drop-shadow-sm before:absolute before:-inset-2 ${handleShape(handle)} ${upscale ? 'border-amber-500 bg-amber-500' : 'border-brand bg-brand'} ${handle.cursor}`}
                       style={handleStyle(handle)}
                     />
                   ))}

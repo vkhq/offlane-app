@@ -84,9 +84,8 @@ const choicesOf = (key: 'mode' | 'order' | 'case' | 'format' | 'where') => {
     : [];
 };
 
-// Focus is a solid ring in the accent, so it stands out at 3:1 on white.
 const field =
-  'h-7 min-w-0 rounded-md bg-field/70 px-2 text-[13px] text-ink outline-none select-text placeholder:text-ink-faint focus:ring-2 focus:ring-accent disabled:bg-transparent';
+  'h-7 min-w-0 rounded-md bg-field/70 px-2 text-[13px] text-ink select-text placeholder:text-ink-faint disabled:bg-transparent';
 const menuButton =
   'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-soft';
 const fieldLabel = 'flex items-center gap-1.5 text-[12px] text-ink-soft';
@@ -443,7 +442,7 @@ function Segmented({
           tabIndex={index === at ? 0 : -1}
           disabled={disabled && index !== at}
           onClick={() => onChange(choice)}
-          className={`h-6 rounded-md px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`h-6 rounded-md px-3 text-[12px] font-medium ${
             index === at ? 'bg-raised text-ink shadow-float' : 'text-ink-soft'
           }`}
         >
@@ -683,7 +682,7 @@ function Rows({
         }
         // The row with the focus is ringed inside its edges, which the list
         // would otherwise cut off.
-        className={`group absolute inset-x-0 grid h-9 grid-cols-[16px_minmax(0,1fr)_14px_minmax(0,1fr)_minmax(0,13rem)_24px] items-center gap-2.5 rounded-md px-4 text-[13px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid ${
+        className={`group absolute inset-x-0 grid h-9 grid-cols-[16px_minmax(0,1fr)_14px_minmax(0,1fr)_minmax(0,13rem)_24px] items-center gap-2.5 rounded-md px-4 text-[13px] focus-visible:-outline-offset-3 ${
           draggable ? 'cursor-grab active:cursor-grabbing' : ''
         } ${dragged ? 'opacity-40' : ''}`}
       >

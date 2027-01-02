@@ -48,6 +48,12 @@
   --color-accent-ink: #ffffff;
   /* A link or a word in the accent colour, which must read as text. */
   --color-accent-text: var(--color-accent);
+  /* The main window's focus ring (see index.css): a deep blue, 9:1 on the
+     white edge Chromium draws round it. Whatever is behind the ring, one of
+     the two then stands out at 3:1, so it shows on a picture as on the page.
+     The Mac's own accent colour takes its place where it is as strong (see
+     shared/focusRing.ts). */
+  --color-focus: #0038c0;
   --color-dash: #c5cee6;
   --color-tabbar: #dfe2ea;
   --color-popup: #eeedeb;
@@ -194,12 +200,14 @@
   --color-feed-heading: #8aa6f2;
   --color-feed-line: #38383b;
   --color-feed-ring: #3e3e41;
-  /* macOS's own dark blues: the bright one for rings and marks, and a
+  /* macOS's own dark blues: the bright one for marks, and a
      deeper one under white words, as its chosen rows are. */
   --color-accent: #0a84ff;
   --color-accent-fill: #0058d0;
   --color-accent-ink: #ffffff;
   --color-accent-text: #4aa3ff;
+  /* A light blue, 9:1 on the near-black edge the ring has in Dark Mode. */
+  --color-focus: #8ac0ff;
   --color-dash: #4a5068;
   --color-tabbar: #2b2d33;
   --color-popup: #303032;

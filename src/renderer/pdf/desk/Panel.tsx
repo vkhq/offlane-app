@@ -56,7 +56,7 @@ export function SaveAs({
   const id = useId();
   return (
     <PanelSection title={title}>
-      <div className="flex h-7.5 items-center rounded-lg bg-group pr-2.5 focus-within:ring-3 focus-within:ring-accent">
+      <div className="flex h-7.5 items-center rounded-lg bg-group pr-2.5 has-[input:focus-visible]:focus-ring">
         <input
           id={id}
           aria-label={title}

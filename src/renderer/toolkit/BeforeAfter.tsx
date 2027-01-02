@@ -133,7 +133,7 @@ export function BeforeAfter({
               }}
             >
               <span className="h-full w-0.5 bg-canvas shadow-[0_0_0_1px_rgba(0,0,0,0.25)]" />
-              <span className="absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-canvas text-[11px] text-ink shadow-float group-focus-visible:ring-3 group-focus-visible:ring-accent">
+              <span className="absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-canvas text-[11px] text-ink shadow-float group-focus-visible:focus-ring">
                 ⇆
               </span>
             </div>

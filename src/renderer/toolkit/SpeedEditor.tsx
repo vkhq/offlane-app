@@ -156,7 +156,7 @@ export function SpeedEditor({
           >
             <Minus size={18} strokeWidth={2.5} />
           </StepButton>
-          <div className="relative h-11 w-52 overflow-hidden rounded-3xl bg-field-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink/30">
+          <div className="relative h-11 w-52 overflow-hidden rounded-3xl bg-field-strong has-[:focus-visible]:focus-ring">
             <span
               aria-hidden
               className="absolute inset-y-0 left-0 bg-ink transition-[width] duration-150 ease-out motion-reduce:transition-none"

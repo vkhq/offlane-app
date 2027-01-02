@@ -398,7 +398,7 @@ function TextBox({
           onKeyDown={onKeyDown}
           onPointerEnter={() => (pointer.current = true)}
           onPointerLeave={() => (pointer.current = false)}
-          className="relative max-h-80 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid"
+          className="relative max-h-80 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed select-text focus-visible:-outline-offset-3"
         >
           {empty ? (
             <p className="text-ink-soft">No text was found.</p>
@@ -424,7 +424,7 @@ function TextBox({
                         setStop(index);
                         onSeek(cue.start);
                       }}
-                      className={`-mx-1.5 h-fit min-w-12 shrink-0 rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid ${
+                      className={`-mx-1.5 h-fit min-w-12 shrink-0 rounded-md px-1.5 text-left text-[12px] leading-[1.625rem] font-semibold tabular-nums ${
                         index === playing ? 'text-ink' : 'text-ink-soft'
                       }`}
                     >
@@ -487,7 +487,7 @@ export function LiveText({ text }: { text: string }) {
       role="region"
       aria-label="Heard so far"
       tabIndex={0}
-      className="max-h-40 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed text-ink-soft select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid"
+      className="max-h-40 overflow-y-auto rounded-2xl bg-group px-4 py-3 text-[14px] leading-relaxed text-ink-soft select-text focus-visible:-outline-offset-3"
     >
       <p dir="auto" className="break-words whitespace-pre-wrap">
         {text}

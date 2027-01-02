@@ -493,7 +493,7 @@ function RangeField({
   const id = useId();
   return (
     <div className="flex flex-col gap-1 pt-1">
-      <div className="flex h-7 items-center gap-2 rounded-lg bg-group pl-2.5 focus-within:ring-3 focus-within:ring-accent">
+      <div className="flex h-7 items-center gap-2 rounded-lg bg-group pl-2.5 has-[input:focus-visible]:focus-ring">
         <label htmlFor={id} className="text-[12px] text-ink-soft">
           Pages
         </label>

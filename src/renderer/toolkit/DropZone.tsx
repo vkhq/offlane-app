@@ -305,9 +305,7 @@ export function DropZone({
               <li
                 key={keys[index]}
                 className={`${row} rounded-lg ${
-                  reorder
-                    ? 'cursor-grab focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:outline-solid'
-                    : ''
+                  reorder ? 'cursor-grab focus-visible:-outline-offset-3' : ''
                 } ${dragging === index ? 'opacity-40' : ''} ${
                   target === index && dragging !== index ? 'bg-ink/5' : ''
                 }`}

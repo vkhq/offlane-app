@@ -504,7 +504,8 @@ function Select({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="relative flex min-w-0 items-center gap-1.5 pr-1 text-[13px] text-ink">
+    // The list itself can't be seen, so its ring is drawn round its words.
+    <label className="relative flex min-w-0 items-center gap-1.5 rounded-md pr-1 text-[13px] text-ink has-[:focus-visible]:focus-ring">
       <span className="truncate">{value}</span>
       <ChevronRight size={13} className="shrink-0 rotate-90 text-ink-soft" />
       <select
@@ -551,7 +552,7 @@ function TextField({
         value={draft}
         placeholder={placeholder}
         onChange={(event) => setDraft(event.target.value)}
-        className="h-7 w-52 rounded-lg bg-group px-2.5 text-right text-[13px] outline-none select-text placeholder:text-ink-faint focus:ring-3 focus:ring-accent/50"
+        className="h-7 w-52 rounded-lg bg-group px-2.5 text-right text-[13px] select-text placeholder:text-ink-faint"
       />
     </form>
   );
