@@ -2,6 +2,7 @@
 // A page whose list comes in only once main has answered, as Recipes and
 // Recordings do: it is too short for where it was scrolled to as it is come
 // back to, and goes there once the list is in, unless the person has moved.
+// What comes in later still, above what is on screen, doesn't move it either.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { afterEach, describe, test } from 'node:test';
@@ -90,6 +91,15 @@ const grow = (tall: number) => {
   height = tall;
   for (const told of watching) told();
 };
+/** Has something `tall` come in above what is on screen. The browser moves
+ *  the scroll by as much, to keep what is seen in place, unless told not to. */
+const growAbove = (tall: number) => {
+  const held = area.classList.contains('[overflow-anchor:none]');
+  const at = area.scrollTop;
+  height += tall;
+  if (at > 0 && !held) scrollTo(at + tall);
+  for (const told of watching) told();
+};
 
 afterEach(async () => {
   await leave();
@@ -143,6 +153,41 @@ describe('a page whose list comes in late', () => {
       fire(press);
       grow(3000);
       assert.equal(area.scrollTop, 100, press);
+    }
+  });
+});
+
+describe('what comes in late above what is on screen', () => {
+  test('leaves the page at its place, however often it is come back to', async () => {
+    await show(3000);
+    scrollTo(1200);
+    // All but what comes late is there at once, or the list is late too.
+    for (const first of [2500, 700]) {
+      for (let trip = 0; trip < 3; trip += 1) {
+        await show(first);
+        fire('scroll');
+        grow(2500);
+        fire('scroll');
+        growAbove(500);
+        assert.equal(area.scrollTop, 1200);
+      }
+    }
+  });
+
+  test('keeps what is seen in place once the person has moved or pressed', async () => {
+    const moves = {
+      scroll: () => scrollTo(900),
+      click: () => fire('click'),
+      keydown: () => fire('keydown'),
+    };
+    for (const [how, move] of Object.entries(moves)) {
+      await show(3000);
+      scrollTo(1200);
+      await show(2500);
+      move();
+      const at = area.scrollTop;
+      growAbove(500);
+      assert.equal(area.scrollTop, at + 500, how);
     }
   });
 });

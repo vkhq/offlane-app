@@ -363,12 +363,19 @@ export function useTabView<T>(key: string) {
   return useTabStash<T>(`view:${key}`);
 }
 
+/** Stops the browser from moving the scroll to keep what is seen in place
+ *  as something comes in above it. */
+const HELD = '[overflow-anchor:none]';
+
 /**
  * Keeps the scroll position of a page's scrolling area with its tab. What
- * the page shows is best there from its first frame: what comes in later,
- * above what is on screen, moves the page. A page whose list main answers
- * with is too short for its place until then, so the place is kept, and
- * gone back to as the list comes in, unless the person moves first.
+ * the page shows is best there from its first frame, as what comes in later
+ * is seen to come in. A page whose list main answers with is too short for
+ * its place until then, so the place is kept, and gone back to as the list
+ * comes in, unless the person moves first. Until they do, the browser is
+ * also kept from moving the page for what comes in late above what is on
+ * screen: the place was noted with that there, so each return would
+ * otherwise end further down.
  */
 export function useTabScroll(ref: RefObject<HTMLElement | null>) {
   const scroll = useTabStash<number>('scroll');
@@ -377,37 +384,39 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>) {
     const area = ref.current;
     if (!area) return;
     const place = scroll.read() ?? 0;
-    /** As far as the page could go back, while that falls short. A place is
-     *  in parts of a pixel, so one that is less than one away is reached. */
-    let short: number | null = null;
+    /** Where the page was last put back to, until the person moves it. */
+    let put: number | null = null;
     let growing: ResizeObserver | null = null;
     // Also once something on the page is pressed, as Show More is, which
     // would grow it: VoiceOver's press is a click and nothing else.
     const settle = () => {
-      short = null;
+      put = null;
       growing?.disconnect();
+      area.classList.remove(HELD);
       area.removeEventListener('click', settle);
       area.removeEventListener('keydown', settle);
     };
+    /** Whether the place was reached. It is in parts of a pixel, so one
+     *  that is less than one away is. */
     const goBack = () => {
       area.scrollTop = place;
-      short = area.scrollTop;
-      if (place - short < 1) settle();
+      put = area.scrollTop;
+      return place - put < 1;
     };
     const onScroll = () => {
       // Only as far as it was put back is no move of the person's.
-      if (area.scrollTop === short) return;
-      if (short !== null) settle();
+      if (area.scrollTop === put) return;
+      if (put !== null) settle();
       scroll.write(area.scrollTop);
     };
-    goBack();
+    area.classList.add(HELD);
     area.addEventListener('scroll', onScroll, { passive: true });
-    if (place - area.scrollTop >= 1) {
-      area.addEventListener('click', settle);
-      area.addEventListener('keydown', settle);
+    area.addEventListener('click', settle);
+    area.addEventListener('keydown', settle);
+    if (!goBack()) {
       growing = new ResizeObserver(() => {
         // Moved since, and its scroll event is still to come.
-        if (area.scrollTop === short) goBack();
+        if (area.scrollTop === put && goBack()) growing?.disconnect();
       });
       for (const child of area.children) growing.observe(child);
     }

@@ -114,6 +114,20 @@ export class FakeElement extends FakeNode {
   get tagName() {
     return this.nodeName;
   }
+  /** Its classes, kept in its `class` as the page keeps them. */
+  get classList() {
+    const names = () => new Set(this.getAttribute('class')?.match(/\S+/g));
+    const keep = (kept: Set<string>) =>
+      this.setAttribute('class', [...kept].join(' '));
+    return {
+      contains: (name: string) => names().has(name),
+      add: (name: string) => keep(names().add(name)),
+      remove: (name: string) => {
+        const kept = names();
+        if (kept.delete(name)) keep(kept);
+      },
+    };
+  }
   setAttribute(name: string, value: string) {
     this.attributes.set(name, String(value));
   }

@@ -179,6 +179,20 @@ export class FakeElement extends FakeNode {
   hasAttribute(name: string) {
     return this.attributes.has(name);
   }
+  /** Its classes, kept in its `class` as the page keeps them. */
+  get classList() {
+    const names = () => new Set(this.getAttribute('class')?.match(/\S+/g));
+    const keep = (kept: Set<string>) =>
+      this.setAttribute('class', [...kept].join(' '));
+    return {
+      contains: (name: string) => names().has(name),
+      add: (name: string) => keep(names().add(name)),
+      remove: (name: string) => {
+        const kept = names();
+        if (kept.delete(name)) keep(kept);
+      },
+    };
+  }
   /** The elements right under this one, in the page's order. */
   get children(): FakeElement[] {
     return this.childNodes.filter(
