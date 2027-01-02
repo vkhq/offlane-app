@@ -48,6 +48,7 @@ import { inPieces, RECORDING_PIECE_BYTES } from '../../../main/ipc/pieces';
 import { ServedMedia } from '../../../main/media/served';
 import { ACCOUNT_IPC } from '../../../shared/account';
 import { APP_LOOK_IPC } from '../../../shared/appLook';
+import { APP_ACCENT_IPC } from '../../../shared/focusRing';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { SCHEMES_IPC } from '../../../shared/launcher/schemeList';
 import { MEETING_IPC } from '../../../shared/meetings';
@@ -158,10 +159,10 @@ describe('what the core’s description offers', () => {
     // Meeting's window alone; and so is a recipe's run, which main hears
     // and tells the window without where its files are; and so is how a
     // screen recording stands, which main hears and tells without the
-    // capture's id; and so is macOS's appearance, which main reads and
-    // tells the window itself; and so is the save folder as words, which
-    // main tells the window as it changes it; and so is that the window is
-    // to close.
+    // capture's id; and so are macOS's appearance and accent colour, which
+    // main reads and tells the window itself; and so is the save folder as
+    // words, which main tells the window as it changes it; and so is that
+    // the window is to close.
     const appsOwn: string[] = [
       APP_OPEN,
       CORE_STATE_IPC.main,
@@ -172,6 +173,7 @@ describe('what the core’s description offers', () => {
       RECIPES_IPC.runChanged,
       RECORD_SCREEN_IPC.changed,
       APP_LOOK_IPC.changed,
+      APP_ACCENT_IPC.changed,
       APP_IPC.saveFolderChanged,
       APP_IPC.saveNow,
     ];

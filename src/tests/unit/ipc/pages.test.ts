@@ -54,6 +54,7 @@ import { BACKGROUND_IPC } from '../../../shared/background';
 import { CONNECTED_APPS_IPC } from '../../../shared/connectedApps';
 import { CORE_STATE_IPC } from '../../../shared/coreState';
 import { APP_LOOK_IPC } from '../../../shared/appLook';
+import { APP_ACCENT_IPC } from '../../../shared/focusRing';
 import { KEYS_IPC } from '../../../shared/launcher/keysPage';
 import { LAST_WINDOW_IPC } from '../../../shared/launcher/macSwitches';
 import { FILE_SEARCH_IPC } from '../../../shared/launcher/fileSearch';
@@ -137,6 +138,7 @@ const TABLES: Record<string, Record<string, string>> = {
   APP_IPC,
   CORE_STATE_IPC,
   APP_LOOK_IPC,
+  APP_ACCENT_IPC,
   USAGE_IPC,
   ACCOUNT_IPC,
   WALKTHROUGH_IPC,

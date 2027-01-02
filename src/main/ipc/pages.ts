@@ -73,6 +73,7 @@ import { TWEAKS_IPC } from '../../shared/tweaks';
 import { USAGE_IPC } from '../../shared/usage';
 import { PAD_IPC } from '../../shared/pad/window';
 import { APP_LOOK_IPC } from '../../shared/appLook';
+import { APP_ACCENT_IPC } from '../../shared/focusRing';
 
 /** The app's pages: the main window's, the launcher's panel (and the pill
  *  it shows, which is the same page), and Pad's window. */
@@ -761,6 +762,8 @@ export const PAGE_EVENTS: Readonly<Record<string, PageName>> = Object.freeze({
   [CORE_STATE_IPC.main]: 'main',
   // The look macOS went to (see appLook.ts).
   [APP_LOOK_IPC.changed]: 'main',
+  // The Mac's accent colour, for the focus ring.
+  [APP_ACCENT_IPC.changed]: 'main',
   [CORE_STATE_IPC.launcher]: 'launcher',
   // Which page Pad's window is to show.
   [PAD_IPC.open]: 'pad',

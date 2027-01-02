@@ -131,6 +131,7 @@ import {
   lookRelay,
   materialFollowsFromArgs,
 } from '../shared/appLook';
+import { accentOf, APP_ACCENT_IPC } from '../shared/focusRing';
 
 type MenuLine = { id: string; label: string; enabled?: boolean } | null;
 
@@ -173,6 +174,17 @@ const look = lookRelay(
 );
 ipcRenderer.on(APP_LOOK_IPC.changed, (_event, raw: unknown) => look.set(raw));
 
+// The Mac's accent colour as main last said, for the focus ring: kept, as main
+// may say it before the page listens.
+let accent: string | null = null;
+const accentListeners = new Set<(accent: string) => void>();
+ipcRenderer.on(APP_ACCENT_IPC.changed, (_event, raw: unknown) => {
+  const next = accentOf(raw);
+  if (next === null) return;
+  accent = next;
+  for (const listener of accentListeners) listener(next);
+});
+
 contextBridge.exposeInMainWorld('app', {
   // The window has macOS's sidebar material behind it (see the main process).
   vibrancy: process.platform === 'darwin',
@@ -182,6 +194,13 @@ contextBridge.exposeInMainWorld('app', {
   /** Calls `cb` with the look macOS is in now, and on every change.
    *  Returns an unsubscribe. */
   onLook: (cb: (look: AppLook) => void): (() => void) => look.subscribe(cb),
+  /** Calls `cb` with the Mac's accent colour, once known and on every change.
+   *  Returns an unsubscribe. */
+  onAccent: (cb: (accent: string) => void): (() => void) => {
+    accentListeners.add(cb);
+    if (accent !== null) cb(accent);
+    return () => accentListeners.delete(cb);
+  },
   quit: () => ipcRenderer.send('quit'),
   setCanvasShown: (shown: boolean) => ipcRenderer.send('canvas-shown', shown),
   setSaving: (saving: boolean) => ipcRenderer.send('page-saving', saving),

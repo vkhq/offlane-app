@@ -86,6 +86,7 @@ import {
 import { installLines } from '../shared/background';
 import { CORE_STATE_IPC, type CoreAway } from '../shared/coreState';
 import { APP_LOOK_IPC, appLookArg, materialArg } from '../shared/appLook';
+import { APP_ACCENT_IPC } from '../shared/focusRing';
 import { type BackgroundCore, registerBackgroundIpc } from './background';
 import { registerSupportIpc } from './support';
 import { registerTweaksIpc } from './tweaks';
@@ -485,6 +486,14 @@ const appLook = new AppLookKeeper({
       contents.send(APP_LOOK_IPC.changed, look);
   },
 });
+
+/** Tells the main window's page the Mac's accent colour, for its focus ring. */
+const tellAccent = () => {
+  if (process.platform !== 'darwin') return;
+  const contents = mainWindow?.webContents;
+  if (contents && !contents.isDestroyed())
+    contents.send(APP_ACCENT_IPC.changed, systemPreferences.getAccentColor());
+};
 
 // Offlane's work: downloads, tools and their jobs, toolkits and engines,
 // History, settings, PDFs and the launcher's service, every tool's handler
@@ -1530,7 +1539,10 @@ const createWindow = (): void => {
   });
   followPage(window.webContents, pageSaves);
   // A page loaded again has forgotten the look it was told.
-  window.webContents.on('did-finish-load', () => appLook.pageLoaded());
+  window.webContents.on('did-finish-load', () => {
+    appLook.pageLoaded();
+    tellAccent();
+  });
   window.webContents.on('before-input-event', (_event, input) => {
     const modifier = process.platform === 'darwin' ? input.meta : input.control;
     const zoomKey =
@@ -2480,12 +2492,23 @@ const appReady = app.whenReady().then(async () => {
   app.on('browser-window-focus', () => {
     work.windowFocused();
     launcher?.refresh();
+    // The notice below can come before the new accent can be read, so it is
+    // read again on coming back from System Settings.
+    tellAccent();
   });
   // macOS going dark or light: the main window's page follows it at once.
+  // The accent colour has a shade for each, so it is read again too.
   if (process.platform === 'darwin') {
     systemPreferences.subscribeNotification(
       'AppleInterfaceThemeChangedNotification',
-      () => appLook.systemChanged(),
+      () => {
+        appLook.systemChanged();
+        tellAccent();
+      },
+    );
+    systemPreferences.subscribeNotification(
+      'AppleColorPreferencesChangedNotification',
+      tellAccent,
     );
   }
   if (hidden) app.dock?.hide();

@@ -4,6 +4,7 @@ import { ActivityBoard } from './activity/ActivityBoard';
 import { DiskTidy } from './tidy/DiskTidy';
 import { App } from './app/App';
 import { followLook } from './appLook';
+import { followAccent } from './focusRing';
 import { basename } from './app/basename';
 // Noto Sans, bundled with the app (Fontsource, SIL Open Font License).
 import '@fontsource-variable/inter';
@@ -45,6 +46,8 @@ if (location.pathname === `${basename}${ACTIVITY_ROUTE}`) {
     window.app,
     window.matchMedia?.('(prefers-color-scheme: dark)'),
   );
+  // Its focus ring is in the Mac's accent colour where that is strong enough.
+  followAccent(document.documentElement, window.app);
   // What each tool was last run with, read before any tool's page shows.
   loadRememberedSettings();
   root.render(<App />);

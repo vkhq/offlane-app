@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
+import { followAccent } from '../../renderer/focusRing';
 import type { AppLook } from '../../shared/appLook';
 import {
   accentOf,
@@ -149,6 +150,43 @@ describe('the Mac’s accent colour', () => {
       }
     }
   });
+
+  test('takes the token’s place and gives it back as the look or the accent changes', () => {
+    const set = new Map<string, string>();
+    let look: (look: AppLook) => void = () => {};
+    let accent: (accent: string) => void = () => {};
+    let stopped = 0;
+    const stop = followAccent(
+      {
+        style: {
+          setProperty: (name, value) => void set.set(name, value),
+          removeProperty: (name) => set.delete(name),
+        },
+      },
+      {
+        onLook: (cb) => {
+          look = cb;
+          cb('dark');
+          return () => void stopped++;
+        },
+        onAccent: (cb) => {
+          accent = cb;
+          return () => void stopped++;
+        },
+      },
+    );
+    assert.equal(set.size, 0);
+    accent('#ffc600');
+    assert.deepEqual([...set], [['--color-focus', '#ffc600']]);
+    look('light');
+    assert.equal(set.size, 0);
+    look('dark');
+    assert.equal(set.size, 1);
+    accent('#953d96');
+    assert.equal(set.size, 0);
+    stop();
+    assert.equal(stopped, 2);
+  });
 });
 
 describe('the window’s parts', () => {
@@ -170,7 +208,7 @@ describe('the window’s parts', () => {
       /@utility focus-ring \{\s*outline: auto 1px var\(--color-focus\);/,
     );
     const users = parts.filter((file) => /color-focus\b/.test(read(file)));
-    assert.deepEqual(users, []);
+    assert.deepEqual(users, ['renderer/focusRing.ts']);
   });
 
   test('none draws a ring of its own on what has the focus', () => {

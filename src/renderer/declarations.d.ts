@@ -48,6 +48,9 @@ interface Window {
     /** The look macOS is in, now and on every change. Returns an
      *  unsubscribe. */
     onLook: import('../shared/appLook').AppLookApi['onLook'];
+    /** The Mac's accent colour, once known and on every change. Returns an
+     *  unsubscribe. */
+    onAccent: import('../shared/focusRing').AppAccentApi['onAccent'];
   };
   /** Whether Offlane's core is away; the main window's page only. */
   coreState?: {
