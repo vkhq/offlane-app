@@ -213,9 +213,8 @@ export function FoundCard({
         />
       )}
       {/* Lifted on a drop shadow, which follows the card's corners, as the
-          focus ring does. The
-          corners are a squircle by corner-shape, not the squircle mask,
-          which would stretch with a box that isn't square. */}
+          focus ring does. The corners are a squircle by corner-shape, not the
+          squircle mask, which would stretch with a box that isn't square. */}
       <div className="drop-shadow-[0_12px_14px_rgb(0_0_0/0.16)]">
         <div className="relative aspect-(--ratio) overflow-hidden rounded-[48px] bg-group group-focus-visible:focus-ring">
           {thumbnail && (

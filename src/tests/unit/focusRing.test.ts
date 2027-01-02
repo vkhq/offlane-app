@@ -265,6 +265,16 @@ describe('the window’s parts', () => {
     assert.deepEqual(found, allowed);
   });
 
+  test('the row or the word the arrows are on has it only while its list has the focus', () => {
+    for (const file of [
+      'renderer/pdf/viewer/Outline.tsx',
+      'tools/video/cut-by-words/Transcript.tsx',
+    ]) {
+      assert.match(read(file), /group-focus-visible:focus-ring/, file);
+      assert.doesNotMatch(read(file), /(?<!:)\bfocus-ring\b/, file);
+    }
+  });
+
   test('a list or a colour that can’t be seen has its ring round what stands for it', () => {
     for (const file of [
       'renderer/components/LauncherSettings.tsx',
