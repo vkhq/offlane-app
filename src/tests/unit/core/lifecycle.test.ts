@@ -386,6 +386,29 @@ describe('starting a core', () => {
     assert.equal(starts, 2);
   });
 
+  test('none is started while a quit is asked about, even one already looked for', async () => {
+    let held = false;
+    let starts = 0;
+    let look: () => void = () => {};
+    const start = coreStarter({
+      start: () => void (starts += 1),
+      starting: () => new Promise((resolve) => (look = () => resolve(false))),
+      held: () => held,
+      now: () => 0,
+    });
+    const looking = start();
+    held = true;
+    look();
+    assert.equal(await looking, false);
+    assert.equal(await start(), false);
+    assert.equal(starts, 0);
+    // Cancel: as before.
+    held = false;
+    const again = start();
+    look();
+    assert.equal(await again, true);
+  });
+
   test('a core that ended as it started doesn’t hold up the next', async () => {
     let starts = 0;
     let alive = true;

@@ -240,6 +240,9 @@ export type StarterDeps = {
   start: () => (() => boolean) | void;
   /** Whether a core is starting already (see coreStarting). */
   starting: () => Promise<boolean>;
+  /** Whether none may be started now, as the app quits or a quit is being
+   *  asked about: a quit never brings a core back. */
+  held?: () => boolean;
   now?: () => number;
   log?: (line: string) => void;
 };
@@ -251,7 +254,7 @@ export type StarterDeps = {
  * while the one it started is still coming up. Says whether it started one.
  */
 export function coreStarter(deps: StarterDeps): () => Promise<boolean> {
-  const { now = Date.now, log = () => {} } = deps;
+  const { now = Date.now, log = () => {}, held = () => false } = deps;
   let last: number | null = null;
   let running: (() => boolean) | null = null;
   // One started a moment ago is let come up, unless it has ended already
@@ -259,10 +262,11 @@ export function coreStarter(deps: StarterDeps): () => Promise<boolean> {
   const comingUp = () =>
     last !== null && now() - last < STARTING_MS && (running?.() ?? true);
   return async () => {
-    if (comingUp()) return false;
+    if (held() || comingUp()) return false;
     const already = await deps.starting();
-    // Asked twice at once: the first to get here starts it.
-    if (comingUp()) return false;
+    // Asked twice at once: the first to get here starts it. And a quit may
+    // have been chosen while this was looked at.
+    if (held() || comingUp()) return false;
     if (already) {
       log('A core is starting already, so none is started.');
       return false;

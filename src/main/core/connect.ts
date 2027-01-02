@@ -355,8 +355,9 @@ export type ReachDeps = {
   uid: number;
   packaged: boolean;
   version: string;
-  /** Starts the core. */
-  start: () => void;
+  /** Starts the core; null to only wait for one that is starting, as a quit
+   *  does. */
+  start: (() => void) | null;
   /** Checks the program at the socket is the core before anything is said. */
   verifyServer: (socket: Socket) => boolean | Promise<boolean>;
   appSecret: () => Promise<Uint8Array | null>;
@@ -379,7 +380,7 @@ const pause = (ms: number) =>
 
 /**
  * Finds the core and joins it as Offlane's app, starting it if nothing
- * answers and waiting for it up to `START_WITHIN_MS`. Two apps doing this at
+ * answers (unless it is given no way to) and waiting for it up to `START_WITHIN_MS`. Two apps doing this at
  * once start at most one core that lasts: the second core to start finds
  * the first at the socket and stops. Fails with CoreUnreachable.
  */
@@ -397,7 +398,8 @@ export async function reachCore(deps: ReachDeps): Promise<CoreClient> {
     deps.devSecret ??
     (() => readDevSecret(path.join(path.dirname(file), DEV_SECRET_FILE)));
   const deadline = now() + (deps.withinMs ?? START_WITHIN_MS);
-  let started = false;
+  // With nothing to start it with, it is waited for as one already started.
+  let started = deps.start === null;
   for (let attempt = 0; ; attempt += 1) {
     let lacked = false;
     let fault: ConnectFault | 'folder';
@@ -445,7 +447,7 @@ export async function reachCore(deps: ReachDeps): Promise<CoreClient> {
     if (step === 'start') {
       started = true;
       log('Nothing answered at the socket, so the core is started.');
-      deps.start();
+      deps.start?.();
     }
     await sleep(
       Math.min(backoffDelay(attempt, random(), WAITS), deadline - now()),

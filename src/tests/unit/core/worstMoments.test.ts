@@ -41,7 +41,9 @@ import {
   coreStarting,
   LastingClient,
   LOCK_FILE,
+  processAlive,
 } from '../../../main/core/lifecycle';
+import { CoreQuitter, type CoreQuitterDeps } from '../../../main/core/quitCore';
 import { CoreMirror } from '../../../main/core/mirror';
 import {
   apiOf,
@@ -513,6 +515,62 @@ describe('Stop pressed as a job finishes', () => {
       assert.deepEqual(leftovers, []);
     },
   );
+});
+
+describe('Quit Offlane just after opening', () => {
+  /** The way to quit, over this place's core, as main makes it. */
+  const quitterOf = (place: Place, over: Partial<CoreQuitterDeps> = {}) =>
+    new CoreQuitter({
+      joined: () => null,
+      reach: (withinMs) => place.reach({ start: null, withinMs }),
+      running: () =>
+        coreStarting(path.join(path.dirname(place.file), LOCK_FILE)),
+      alive: processAlive,
+      askWithinMs: START_MS,
+      ...over,
+    });
+
+  for (const wait of ['as it starts', 'once it serves'] as const) {
+    test(`a core not joined yet is waited for and quits with 0, and none is started (${wait})`, () =>
+      telling(async () => {
+        const place = new Place();
+        try {
+          const core = place.startCore();
+          const lock = path.join(path.dirname(place.file), LOCK_FILE);
+          if (wait === 'once it serves') {
+            await until('the core serving', () => coreStarting(lock));
+          }
+          const quitter = quitterOf(place);
+          assert.deepEqual(await quitter.ask(false), { stopped: true });
+          assert.equal(await quitter.gone(), true);
+          await ended(core);
+          // The code launchd leaves it stopped for.
+          assert.equal(core.exitCode, 0);
+          assert.deepEqual(place.cores, [core]);
+        } finally {
+          await place.close();
+        }
+      }));
+  }
+
+  test('with a job under way it is refused, and the job goes on', () =>
+    telling(async () => {
+      const place = new Place();
+      try {
+        const app = await place.reach();
+        const token = await place.addInput(app);
+        await app.call('tools.run', place.runParams(token));
+        const answer = await quitterOf(place).ask(false);
+        assert.deepEqual(answer, { stopped: false, jobs: 1, downloads: 0 });
+        assert.equal(app.state, 'connected');
+        place.finish();
+        await until('the job done', async () =>
+          (await jobsOf(app)).some(({ status }) => status === 'done'),
+        );
+      } finally {
+        await place.close();
+      }
+    }));
 });
 
 describe('two apps starting together', () => {
