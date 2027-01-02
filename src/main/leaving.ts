@@ -4,6 +4,9 @@
 // and asking the person come before this (see quitting.ts). No Electron
 // import, so unit tests can load it.
 //
+// Quit in the Dock's menu comes as a quit too, but only puts the app's windows
+// away, as ⌘Q does: the launcher lives in this process and carries on.
+//
 // An update quits the other way round. Electron's `quitAndInstall` closes
 // every window first; once all have closed it hands over to the installer,
 // which writes what it needs and then quits the app, so `before-quit` comes
@@ -22,6 +25,11 @@ export const INSTALL_WITHIN_MS = 60_000;
 type Held = { preventDefault(): void };
 
 export interface LeavingDeps {
+  /** Whether the quit that has just come is Quit in the Dock's menu, and the
+   *  app has started far enough to carry on without its windows. */
+  onlyWindows(): boolean;
+  /** Puts the app's windows and its Dock icon away, as ⌘Q does. */
+  closeWindows(): void;
   /** Stops the core's work (in this process), or lets go of the core (over
    *  its socket). */
   leaveCore(): Promise<void>;
@@ -85,6 +93,13 @@ export class Leaving {
    *  that was done already, and Electron goes on. */
   beforeQuit(event: Held): void {
     if (this.#quitting) return;
+    // Called off before anything of a quit begins. One that is waiting for
+    // the page already goes on as the quit it is.
+    if (!this.#askedToQuit() && this.#deps.onlyWindows()) {
+      event.preventDefault();
+      this.#deps.closeWindows();
+      return;
+    }
     // However the steps go, the app is gone soon after it is asked to quit:
     // never a closed window with the app still in the Dock.
     if (!this.#by) this.#endWithin(this.#deps.quitWithinMs);

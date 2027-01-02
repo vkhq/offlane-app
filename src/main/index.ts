@@ -252,7 +252,7 @@ import {
 import { dockDoes } from './dockIcon';
 import { DockProgress, underWay } from './dockProgress';
 import { AppLookKeeper } from './appLook';
-import { canSetAppearance } from './launcher/screen/appearance';
+import { canSetAppearance, quitEvent } from './launcher/screen/appearance';
 import { glassFollowsSchemes, LauncherGlass } from './launcher/screen/glass';
 import {
   commandQ,
@@ -260,6 +260,7 @@ import {
   quitAnswerHere,
   quitChosen,
   QuitFlow,
+  quitFromDock,
   quitWithinMs,
   type QuitWords,
 } from './quitting';
@@ -1487,13 +1488,19 @@ work.onAppOpen((data) => {
   if (!taken) console.warn('[open] the core asked for something unknown');
 });
 
-/** ⌘Q, and ⌘W with nothing left to close: the app's windows close and its
- *  Dock icon goes. The app, the launcher, the core and any work under way
- *  carry on. Pressed in the launcher's panel, nothing happens. */
+/** ⌘Q, and ⌘W with nothing left to close. Pressed in the launcher's panel,
+ *  nothing happens. */
 const closeWindows = (): void => {
   if (commandQ({ inLauncher: launcher?.focused() ?? false }) === 'nothing') {
     return;
   }
+  putWindowsAway();
+};
+
+/** The app's windows close and its Dock icon goes: ⌘Q, and Quit in the
+ *  Dock's menu. The app, the launcher, the core and any work under way carry
+ *  on. */
+const putWindowsAway = (): void => {
   windowsPutAway = true;
   mainWindow?.close();
   pad.hide();
@@ -2938,6 +2945,10 @@ let captureScreen: CaptureScreen | null = null;
  *  whatever the core does; in this process the core's shutdown is given the
  *  time it asks for. */
 const leaving = new Leaving({
+  // While the app is starting there may be no launcher yet, and its window
+  // would still open: a quit then ends the app.
+  onlyWindows: () => openReady && quitFromDock(quitEvent()),
+  closeWindows: putWindowsAway,
   // In this process the core's jobs stop, its downloads stop keeping their
   // .part files (yt-dlp and ffmpeg run in their own process group, so they
   // would otherwise keep writing), and what it keeps is written. Over the

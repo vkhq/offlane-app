@@ -5,6 +5,8 @@
 // can't: its own rounded corners are the system's, of a fixed radius.
 // And it gives the menu bar items a name VoiceOver reads, which Electron's
 // Tray can't.
+// And it says who asked the app to quit, which Electron doesn't: Quit in the
+// Dock's menu, another app and logging out all reach the app the same way.
 // Build it with `npm run build:window-appearance`; the result,
 // window_appearance.node, is committed beside this file.
 #import <AppKit/AppKit.h>
@@ -159,6 +161,42 @@ static napi_value LabelStatusItem(napi_env env, napi_callback_info info) {
   }
   napi_get_boolean(env, found, &done); return done;
 }
+// Gives an object a property holding this text.
+static void SetText(napi_env env, napi_value object, const char *name, NSString *text) {
+  napi_value value;
+  napi_create_string_utf8(env, text.UTF8String, NAPI_AUTO_LENGTH, &value);
+  napi_set_named_property(env, object, name, value);
+}
+// The quit Apple event being handled right now, or null when there is none:
+// the bundle ID of the app that sent it ("" when it can't be told, as for a
+// program that is no app), and its reason, a code of four letters it carries
+// when the person logs out, restarts or shuts down ("" for one that can't be
+// read, null when it has none). macOS itself writes down the sender's
+// process, so an event can't claim another's. Only right during Electron's
+// before-quit, which comes while the event is being handled.
+static napi_value QuitEvent(napi_env env, napi_callback_info info) {
+  napi_value none; napi_get_null(env, &none);
+  if (!NSThread.isMainThread) return none;
+  NSAppleEventDescriptor *event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
+  if (!event || event.eventClass != kCoreEventClass || event.eventID != kAEQuitApplication) return none;
+  NSString *sender = nil;
+  pid_t pid = [event attributeDescriptorForKeyword:keySenderPIDAttr].int32Value;
+  if (pid > 0) sender = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].bundleIdentifier;
+  // Apple reads it as an attribute; some senders put it among the parameters.
+  NSAppleEventDescriptor *why = [event attributeDescriptorForKeyword:kAEQuitReason]
+    ?: [event paramDescriptorForKeyword:kAEQuitReason];
+  napi_value asked; napi_create_object(env, &asked);
+  SetText(env, asked, "sender", sender ?: @"");
+  if (!why) {
+    napi_set_named_property(env, asked, "reason", none);
+    return asked;
+  }
+  OSType code = why.typeCodeValue;
+  const char letters[] = { (char)(code >> 24), (char)(code >> 16), (char)(code >> 8), (char)code };
+  NSString *reason = code == 0 ? nil : [[NSString alloc] initWithBytes:letters length:sizeof letters encoding:NSMacOSRomanStringEncoding];
+  SetText(env, asked, "reason", reason ?: @"");
+  return asked;
+}
 NAPI_MODULE_INIT() {
   napi_value fn;
   napi_create_function(env, "setDark", NAPI_AUTO_LENGTH, SetDark, nullptr, &fn); napi_set_named_property(env, exports, "setDark", fn);
@@ -166,5 +204,6 @@ NAPI_MODULE_INIT() {
   napi_create_function(env, "setCorner", NAPI_AUTO_LENGTH, SetCorner, nullptr, &fn); napi_set_named_property(env, exports, "setCorner", fn);
   napi_create_function(env, "keepInactive", NAPI_AUTO_LENGTH, KeepInactive, nullptr, &fn); napi_set_named_property(env, exports, "keepInactive", fn);
   napi_create_function(env, "labelStatusItem", NAPI_AUTO_LENGTH, LabelStatusItem, nullptr, &fn); napi_set_named_property(env, exports, "labelStatusItem", fn);
+  napi_create_function(env, "quitEvent", NAPI_AUTO_LENGTH, QuitEvent, nullptr, &fn); napi_set_named_property(env, exports, "quitEvent", fn);
   return exports;
 }

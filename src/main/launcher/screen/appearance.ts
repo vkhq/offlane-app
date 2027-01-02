@@ -1,5 +1,7 @@
 import type { BrowserWindow } from 'electron';
 
+import type { QuitEvent } from '../../quitting';
+
 /** What window_appearance.node exports (see native_modules beside this). */
 export interface WindowAppearance {
   /** Takes a window's native handle; whether it was made dark. */
@@ -20,6 +22,10 @@ export interface WindowAppearance {
    *  is to read for it; whether the item was found and named. A build from
    *  before this was added doesn't have it. */
   labelStatusItem?(guid: string, label: string): boolean;
+  /** The quit macOS is handing the app right now, and who sent it; null
+   *  when there is none. A build from before this was added doesn't have
+   *  it. */
+  quitEvent?(): QuitEvent | null;
 }
 
 /** A window's own appearance: light, dark, or the app's (`system`). */
@@ -188,4 +194,23 @@ export function labelMenuBarItem(
     console.warn('[launcher] A menu bar item couldn’t be named:', error);
   }
   return false;
+}
+
+/**
+ * The quit macOS is handing the app right now, for telling Quit in the
+ * Dock's menu from other quits. Asked during Electron's `before-quit`, which
+ * comes while the event is being handled; after it there is nothing to read.
+ * Null where it can't be told: no such event, or the native part, or this
+ * part of it, isn't there.
+ */
+export function quitEvent(
+  native: WindowAppearance | null = windowAppearance(),
+): QuitEvent | null {
+  if (typeof native?.quitEvent !== 'function') return null;
+  try {
+    return native.quitEvent();
+  } catch (error) {
+    console.warn('[quit] Who asked the app to quit couldn’t be read:', error);
+    return null;
+  }
 }

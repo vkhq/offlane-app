@@ -3,9 +3,9 @@
 // Offlane: the core, the app and the launcher. The core is asked first,
 // and says how many jobs and downloads would stop; while any would, the
 // person is asked, with Cancel the default, and only then is the core told
-// to quit regardless. ⌘Q is not a quit: it closes the app's windows, and
-// the core, the launcher and their work carry on. No Electron import, so
-// unit tests can load it.
+// to quit regardless. ⌘Q is not a quit, nor is Quit in the Dock's menu: they
+// close the app's windows, and the core, the launcher and their work carry
+// on. No Electron import, so unit tests can load it.
 
 /** How many tool jobs are under way or waiting their turn. */
 export const tasksRunning = (jobs: readonly { status: string }[]): number =>
@@ -427,6 +427,23 @@ export function commandQ(given: {
 }): 'nothing' | 'close-windows' {
   return given.inLauncher ? 'nothing' : 'close-windows';
 }
+
+/** A quit as macOS hands it to the app. */
+export interface QuitEvent {
+  /** The bundle ID of the app that sent it; '' when it can't be told. */
+  sender: string;
+  /** macOS's code for why, which it gives when the person logs out, restarts
+   *  or shuts down; '' for one that can't be read, null for none. */
+  reason: string | null;
+}
+
+const DOCK = 'com.apple.dock';
+
+/** Whether a quit is Quit in the Dock's menu, which closes the windows as ⌘Q
+ *  does. Only when that is certain: a quit for a logout, one from another
+ *  app or a script, and one that can't be told all end the app. */
+export const quitFromDock = (asked: QuitEvent | null): boolean =>
+  asked?.sender === DOCK && asked.reason === null;
 
 /**
  * How long quitting the app may take with the core in its own process: the

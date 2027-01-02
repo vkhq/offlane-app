@@ -5,7 +5,7 @@
 // windows in it.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import Module, { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,8 +13,9 @@ import { after, beforeEach, describe, test } from 'node:test';
 
 import type { Capture } from 'offlane-core/shared/capture/types';
 import { Leaving, type LeavingDeps } from '../../main/leaving';
+import { quitEvent } from '../../main/launcher/screen/appearance';
 import { PageSaves } from '../../main/pageSaves';
-import { QuitFlow } from '../../main/quitting';
+import { type QuitEvent, quitFromDock, QuitFlow } from '../../main/quitting';
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -203,6 +204,8 @@ function leavingOf(saves: PageSaves, over: Partial<LeavingDeps> = {}) {
   // This test's own, so a timer left from it can't end a later one's app.
   const { ended } = electron;
   const leaving = new Leaving({
+    onlyWindows: () => false,
+    closeWindows: () => void steps.push('close windows'),
     leaveCore: async () => void steps.push('leave core'),
     holdForPage: (held, again) => saves.hold(held, again),
     begin: () => void steps.push('begin'),
@@ -342,6 +345,163 @@ describe('a quit for an update, with every kind of window', () => {
     assert.equal(await leaving.forUpdate(), false);
     await turn();
     assert.deepEqual(electron.ended, ['exit']);
+  });
+});
+
+/** The app with its window, its launcher and a job, asked to quit by an
+ *  event the native part reads as `asked`. */
+function askedBy(asked: QuitEvent | null, saves = new PageSaves()) {
+  const native = { setDark: () => false, quitEvent: () => asked };
+  const job = { status: 'running' };
+  let mainWindow: FakeWindow | null = null;
+  const { leaving, steps } = leavingOf(saves, {
+    onlyWindows: () => quitFromDock(quitEvent(native)),
+    closeWindows: () => mainWindow?.close(),
+    leaveCore: async () => {
+      steps.push('leave core');
+      job.status = 'stopped';
+    },
+  });
+  const { window: panel } = createPanel(() => leaving.quitting);
+  mainWindow = new FakeWindow();
+  mainWindow.on('close', (closing: { preventDefault(): void }) => {
+    if (!leaving.quitting) saves.hold(closing, () => mainWindow?.close());
+  });
+  return { leaving, steps, job, panel, mainWindow };
+}
+
+describe('a quit by who sent it', () => {
+  const DOCK = { sender: 'com.apple.dock', reason: null };
+
+  test('the Dock: the window closes, and the app, its launcher and its job carry on', async () => {
+    const { leaving, steps, job, panel, mainWindow } = askedBy(DOCK);
+    electron.quit();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(mainWindow.isDestroyed(), true);
+    assert.equal(panel.isDestroyed(), false);
+    assert.equal(job.status, 'running');
+    // Nothing of a quit was begun: no hotkey let go of, no core left.
+    assert.deepEqual(steps, []);
+    assert.equal(leaving.quitting, false);
+    assert.deepEqual(electron.ended, []);
+  });
+
+  test('the Dock: the page’s last change is saved before its window closes', async () => {
+    const saves = new PageSaves();
+    const { mainWindow } = askedBy(DOCK, saves);
+    saves.set(true);
+    electron.quit();
+    assert.equal(mainWindow.isDestroyed(), false);
+    saves.set(false);
+    await turn();
+    assert.equal(mainWindow.isDestroyed(), true);
+    assert.deepEqual(electron.ended, []);
+  });
+
+  test('the Dock: no time limit is left running that would end the app later', async () => {
+    const closed: string[] = [];
+    leavingOf(new PageSaves(), {
+      onlyWindows: () => true,
+      closeWindows: () => void closed.push('windows'),
+      quitWithinMs: 10,
+    });
+    electron.quit();
+    electron.quit();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.deepEqual(closed, ['windows', 'windows']);
+    assert.deepEqual(electron.ended, []);
+  });
+
+  test('a quit after the Dock’s ends the app as ever', async () => {
+    let asked: QuitEvent | null = DOCK;
+    const { steps } = leavingOf(new PageSaves(), {
+      onlyWindows: () => quitFromDock(asked),
+    });
+    electron.quit();
+    asked = null;
+    electron.quit();
+    await turn();
+    assert.deepEqual(steps, ['close windows', 'begin', 'leave core']);
+    assert.deepEqual(electron.ended, ['exit']);
+  });
+
+  test('the Dock, while another quit waits for the page: that quit goes on', async () => {
+    const saves = new PageSaves();
+    let asked: QuitEvent | null = null;
+    const { leaving, steps } = leavingOf(saves, {
+      onlyWindows: () => quitFromDock(asked),
+    });
+    saves.set(true);
+    electron.quit();
+    asked = DOCK;
+    electron.quit();
+    assert.equal(steps.includes('close windows'), false);
+    saves.set(false);
+    await turn();
+    await turn();
+    assert.equal(leaving.quitting, true);
+    assert.ok(electron.ended.includes('exit'));
+  });
+
+  const ends: [string, QuitEvent | null][] = [
+    ['another app', { sender: 'com.apple.ScriptEditor2', reason: null }],
+    ['a script, which is no app', { sender: '', reason: null }],
+    // The codes of macOS's AERegistry.h: log out, restart, shut down, quit all.
+    ...['rlgo', 'logo', 'rest', 'rrst', 'shut', 'rsdn', 'quia'].flatMap(
+      (reason): [string, QuitEvent][] => [
+        [`macOS, for ${reason}`, { sender: 'com.apple.loginwindow', reason }],
+        [`the Dock, for ${reason}`, { ...DOCK, reason }],
+      ],
+    ),
+    ['the Dock, for a reason that can’t be read', { ...DOCK, reason: '' }],
+    ['one that can’t be told', null],
+    ['an answer that is no such event', {} as QuitEvent],
+    ['the Dock, with the reason unread', { sender: DOCK.sender } as QuitEvent],
+  ];
+  for (const [who, asked] of ends) {
+    test(`${who}: the app ends, at once`, async () => {
+      const { leaving, steps, mainWindow } = askedBy(asked);
+      electron.quit();
+      assert.equal(leaving.quitting, true);
+      assert.equal(mainWindow.isDestroyed(), true);
+      await turn();
+      assert.deepEqual(steps, ['begin', 'leave core']);
+      assert.deepEqual(electron.ended, ['exit']);
+    });
+  }
+
+  test('a native part that is missing, older or failing can’t tell, so the app ends', (t) => {
+    t.mock.method(console, 'warn', () => {});
+    const setDark = () => false;
+    const failing = () => {
+      throw new Error('no');
+    };
+    assert.equal(quitEvent(null), null);
+    assert.equal(quitEvent({ setDark }), null);
+    assert.equal(quitEvent({ setDark, quitEvent: failing }), null);
+    assert.equal(quitFromDock(null), false);
+  });
+
+  test('main and the native part are joined as these tests join them', () => {
+    const read = (file: string) =>
+      readFileSync(path.join(__dirname, '../../main', file), 'utf8');
+    const index = read('index.ts');
+    assert.match(
+      index,
+      /onlyWindows: \(\) => openReady && quitFromDock\(quitEvent\(\)\),\n {2}closeWindows: putWindowsAway,/,
+    );
+    // ⌘Q closes the windows the same way.
+    const commandQ = index.slice(index.indexOf('const closeWindows = '));
+    assert.match(
+      commandQ.slice(0, commandQ.indexOf('\n};')),
+      /putWindowsAway\(\)/,
+    );
+    const mm = read('launcher/native_modules/window_appearance.mm');
+    for (const part of ['"quitEvent"', '"sender"', '"reason"']) {
+      assert.ok(mm.includes(part), part);
+    }
+    // For a logout, a restart and a shutdown alike: any reason at all.
+    assert.match(mm, /attributeDescriptorForKeyword:kAEQuitReason/);
   });
 });
 
