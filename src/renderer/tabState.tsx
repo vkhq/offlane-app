@@ -363,17 +363,58 @@ export function useTabView<T>(key: string) {
   return useTabStash<T>(`view:${key}`);
 }
 
-/** Keeps the scroll position of a page's scrolling area with its tab. */
+/**
+ * Keeps the scroll position of a page's scrolling area with its tab. What
+ * the page shows is best there from its first frame: what comes in later,
+ * above what is on screen, moves the page. A page whose list main answers
+ * with is too short for its place until then, so the place is kept, and
+ * gone back to as the list comes in, unless the person moves first.
+ */
 export function useTabScroll(ref: RefObject<HTMLElement | null>) {
   const scroll = useTabStash<number>('scroll');
   // Before the page is painted, so it never shows at the top first.
   useLayoutEffect(() => {
     const area = ref.current;
     if (!area) return;
-    area.scrollTop = scroll.read() ?? 0;
-    const onScroll = () => scroll.write(area.scrollTop);
+    const place = scroll.read() ?? 0;
+    /** As far as the page could go back, while that falls short. A place is
+     *  in parts of a pixel, so one that is less than one away is reached. */
+    let short: number | null = null;
+    let growing: ResizeObserver | null = null;
+    // Also once something on the page is pressed, as Show More is, which
+    // would grow it: VoiceOver's press is a click and nothing else.
+    const settle = () => {
+      short = null;
+      growing?.disconnect();
+      area.removeEventListener('click', settle);
+      area.removeEventListener('keydown', settle);
+    };
+    const goBack = () => {
+      area.scrollTop = place;
+      short = area.scrollTop;
+      if (place - short < 1) settle();
+    };
+    const onScroll = () => {
+      // Only as far as it was put back is no move of the person's.
+      if (area.scrollTop === short) return;
+      if (short !== null) settle();
+      scroll.write(area.scrollTop);
+    };
+    goBack();
     area.addEventListener('scroll', onScroll, { passive: true });
-    return () => area.removeEventListener('scroll', onScroll);
+    if (place - area.scrollTop >= 1) {
+      area.addEventListener('click', settle);
+      area.addEventListener('keydown', settle);
+      growing = new ResizeObserver(() => {
+        // Moved since, and its scroll event is still to come.
+        if (area.scrollTop === short) goBack();
+      });
+      for (const child of area.children) growing.observe(child);
+    }
+    return () => {
+      settle();
+      area.removeEventListener('scroll', onScroll);
+    };
   }, [ref, scroll]);
 }
 
