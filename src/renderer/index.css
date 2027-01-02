@@ -83,6 +83,20 @@
     center / 100% 100% no-repeat;
 }
 
+/* The shade behind the words on a Home card, over its picture: as strong as
+   --words-shade from the description's top line to the name, fading out over
+   the 20px above the name, and below, where the picture has more of its own
+   (see scripts/bake-banners.mjs). */
+@utility words-shade {
+  background-image: linear-gradient(
+    to top,
+    transparent,
+    rgb(0 0 0 / var(--words-shade)) 50%,
+    rgb(0 0 0 / var(--words-shade)) calc(100% - 20px),
+    transparent
+  );
+}
+
 /* A tool page's canvas: a fine dot grid, as in a workflow editor, over the
    window's wash (see AppShell's page area). It scrolls with the steps. */
 @utility flow-canvas {

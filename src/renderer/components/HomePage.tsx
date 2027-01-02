@@ -418,18 +418,23 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
         )}
 
         {/* Inset 20px: the squircle curves in past a 16px inset near its
-            corners, which would clip the description. */}
+            corners, which would clip the description. The words keep their
+            size as the card shrinks with the window, so on a small one the
+            name is above the picture's own shade. A shade of the words' own
+            goes up with them, the stronger the smaller the card, so the
+            name always reads at 4.5:1. */}
         <div
           className={`absolute inset-x-0 bottom-0 p-5 text-white transition-opacity duration-300 ease-out motion-reduce:transition-none ${
             !tool.banner || bannerLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <p className="truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]">
+          <div className="words-shade absolute inset-0 [--words-shade:0.55] @min-[150px]:[--words-shade:0.4] @min-[190px]:[--words-shade:0.25]" />
+          <p className="relative truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]">
             {tool.name}
           </p>
           {/* Always three lines tall (3 x the 1.375 line height), however
               many it fills, so every card's name sits at the same height. */}
-          <p className="line-clamp-3 h-[4.125em] box-content pt-1 text-[12px] leading-snug text-white/90">
+          <p className="relative line-clamp-3 h-[4.125em] box-content pt-1 text-[12px] leading-snug text-white/90">
             {tool.description}
           </p>
         </div>
