@@ -83,6 +83,14 @@
     center / 100% 100% no-repeat;
 }
 
+/* The focus ring of a box in that shape: |x|^5 + |y|^5 = 1 too, as a radius
+   reaching the middle of each side with a corner whose power is 2^2.322. It
+   shapes only the ring, as the box itself draws nothing. */
+@utility card-ring {
+  border-radius: 50%;
+  corner-shape: superellipse(2.322);
+}
+
 /* The shade behind the words on a Home card, over its picture: as strong as
    --words-shade from the description's top line to the name, fading out over
    the 20px above the name, and below, where the picture has more of its own

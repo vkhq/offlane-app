@@ -1,4 +1,7 @@
 import {
+  type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -7,7 +10,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 
-import { useTabScroll, useTabState } from '../tabState';
+import { useTabScroll, useTabState, useTabView } from '../tabState';
 import { matches, named } from 'offlane-core/shared/launcher/rank';
 import { useListedGroups } from '../externalTools';
 import { COMING_SOON, soonLast } from '../toolkit/readiness';
@@ -16,6 +19,7 @@ import { useReadyIds } from '../toolkit/ready';
 import { type Tool, type ToolGroup, toolGroups } from '../tools';
 import { hasModifier } from './keys';
 import { ActionsFor } from './ActionsFor';
+import { arrowTarget } from './cardKeys';
 import { RotatingPlaceholder } from './RotatingPlaceholder';
 import { homeLine } from './homeLine';
 import { toolColors } from './toolColors';
@@ -56,6 +60,34 @@ const savedView = (): View => {
   }
 };
 
+/** What marks a tool's link, a card or a row, by the tool's id, and its name
+ *  inside it. */
+const CARD = '[data-home-tool]';
+const NAME = '[data-home-name]';
+
+/** The tool's link `target` is in, if any. */
+const cardOf = (target: EventTarget) =>
+  (target as Element).closest<HTMLElement>(CARD);
+
+/** Whether a tool's name doesn't fit, and is drawn cut short. */
+const isNameCut = (card: HTMLElement) => {
+  const name = card.querySelector(NAME);
+  return name !== null && name.scrollWidth > name.clientWidth;
+};
+
+/**
+ * What a tool's link says under the pointer: its name in full where that is
+ * drawn cut short, looked at as the pointer comes, and why it can't run here.
+ */
+function useCardTitle(name: string, why: string | undefined) {
+  const [cut, setCut] = useState(false);
+  return {
+    title: [cut && name, why].filter(Boolean).join('\n') || undefined,
+    onPointerEnter: (event: { currentTarget: HTMLElement }) =>
+      setCut(isNameCut(event.currentTarget)),
+  };
+}
+
 /** The landing page: a colourful welcome, then every tool, group by group. */
 export function HomePage() {
   const [query, setQuery] = useTabState('query', '');
@@ -71,16 +103,76 @@ export function HomePage() {
   };
 
   const searchField = useRef<HTMLInputElement>(null);
+  // The tool opened from here by the keyboard as Home was left: the focus
+  // comes back to it, and otherwise goes to the search field.
+  const opened = useTabView<string | null>('opened');
+  const [returnTo] = useState(() => opened.read() ?? null);
   // Whether the search field is focused, kept in state rather than left to
   // :focus-within. The field autofocuses, so it starts out focused and is
   // drawn lifted from the first frame; :focus-within only matches once the
   // focus lands, a moment after the page shows, which animated it in.
-  const [searchFocused, setSearchFocused] = useState(true);
+  const [searchFocused, setSearchFocused] = useState(returnTo === null);
   useEffect(() => {
     setSearchFocused(document.activeElement === searchField.current);
   }, []);
   const scroller = useRef<HTMLDivElement>(null);
   useTabScroll(scroller);
+
+  const column = useRef<HTMLDivElement>(null);
+  const cards = () => [
+    ...(column.current?.querySelectorAll<HTMLElement>(CARD) ?? []),
+  ];
+  // After the scroll is put back, above, so a card still in view there moves
+  // nothing. One that isn't, as in a row that had been scrolled sideways, is
+  // brought into view before it has the focus, as the room a focused card
+  // keeps round it could move the page by a little.
+  useLayoutEffect(() => {
+    if (returnTo === null) return;
+    opened.write(null);
+    const card = cards().find((one) => one.dataset.homeTool === returnTo);
+    card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // The keyboard opened it, so its ring shows however Home was come back
+    // to. A tool no longer listed leaves the focus to the search field.
+    if (card) card.focus({ preventScroll: true, focusVisible: true });
+    else searchField.current?.focus({ preventScroll: true });
+  }, [returnTo, opened]);
+
+  // A click with no pointer behind it is ↵, or VoiceOver's own press. The
+  // link has taken it by now if it is the one that leaves Home.
+  const onCardClick = (event: ReactMouseEvent) => {
+    const card = cardOf(event.target);
+    if (card && event.detail === 0 && event.defaultPrevented) {
+      opened.write(card.dataset.homeTool ?? null);
+    }
+  };
+
+  const onCardKey = (event: ReactKeyboardEvent) => {
+    const all = cards();
+    const at = all.indexOf(cardOf(event.target)!);
+    const to = arrowTarget(
+      event,
+      all.map((card) => card.getBoundingClientRect()),
+      at,
+      view === 'list',
+    );
+    if (to === null) return;
+    event.preventDefault();
+    all[to].focus({ preventScroll: true });
+    all[to].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
+  // A tooltip only comes to the pointer, so a cut name is shown in full
+  // beside the card the keyboard is on.
+  const nameTip = useRef<HTMLDivElement>(null);
+  const showName = (event: FocusEvent) => {
+    const card = cardOf(event.target);
+    const tip = nameTip.current;
+    if (!card || !tip || !card.matches(':focus-visible')) return;
+    if (!isNameCut(card)) return;
+    tip.textContent = card.querySelector(NAME)!.textContent;
+    tip.showPopover({ source: card });
+  };
+  const hideName = () => nameTip.current?.hidePopover?.();
 
   // Cmd+F jumps to the search field and selects what is in it, as Find does.
   useEffect(() => {
@@ -141,7 +233,7 @@ export function HomePage() {
               <input
                 ref={searchField}
                 type="search"
-                autoFocus
+                autoFocus={returnTo === null}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onFocus={() => setSearchFocused(true)}
@@ -168,6 +260,11 @@ export function HomePage() {
             close. The side gutter lives here, so rows run edge to edge
             inside it. */}
         <div
+          ref={column}
+          onClick={onCardClick}
+          onKeyDown={onCardKey}
+          onFocus={showName}
+          onBlur={hideName}
           className={`relative mx-auto px-10 ${
             view === 'list'
               ? 'w-full max-w-208'
@@ -219,6 +316,15 @@ export function HomePage() {
           )}
         </div>
       </div>
+      {/* Over everything, so a row that scrolls sideways doesn't cut it off,
+          and under the card that has the focus, or over it where there is no
+          room. Hidden from VoiceOver, which reads the card's whole name. */}
+      <div
+        ref={nameTip}
+        popover="manual"
+        aria-hidden
+        className="pointer-events-none inset-auto my-2 max-w-60 rounded-md bg-popup px-2 py-1 text-[12px] text-ink shadow-popup [position-area:bottom] [position-try-fallbacks:flip-block] [position-visibility:anchors-visible]"
+      />
       <ActionsFor />
     </main>
   );
@@ -336,6 +442,7 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
   // One this Mac can't run on any engine is dimmed too, saying why.
   const why = useOutOfReach(tool);
   const mark = soon ? COMING_SOON : why?.short;
+  const titled = useCardTitle(tool.name, soon ? undefined : why?.words);
   // The banner loads lazily, as its card nears the screen. Until it has
   // loaded the card is a plain light grey, so it is never an empty frame; the
   // banner then fades in over it, with the text, and the grey goes once it
@@ -363,22 +470,26 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
     <Link
       to={`/${tool.id}`}
       draggable={false}
+      data-home-tool={tool.id}
       style={toolColors(tool)}
-      title={soon ? undefined : why?.words}
+      {...titled}
       // A quarter of the row, less its share of the three 24px gaps. Under
       // the pointer, or in focus, it grows slightly and lifts on a shadow,
       // faded in from a clear one of the same shape so the filter animates.
-      // One that can't run yet, or can't run on this Mac, still opens, to
-      // say so, but is dimmed.
-      className={`group w-[calc((100%-72px)/4)] shrink-0 snap-start drop-shadow-[0_12px_14px_rgb(0_0_0/0)] transition-[scale,filter] duration-300 ease-out outline-none hover:scale-[1.03] hover:drop-shadow-card-hover focus-visible:scale-[1.03] focus-visible:drop-shadow-card-hover motion-reduce:transition-none ${
-        mark ? 'opacity-60' : ''
-      }`}
+      // In focus it also has the browser's own ring, as the toolbar's
+      // buttons do, in the card's shape, and keeps room for it from the
+      // edge of the page.
+      className="card-ring group w-[calc((100%-72px)/4)] shrink-0 snap-start drop-shadow-[0_12px_14px_rgb(0_0_0/0)] transition-[scale,filter] duration-300 ease-out hover:scale-[1.03] hover:drop-shadow-card-hover focus-visible:scroll-my-2 focus-visible:scale-[1.03] focus-visible:drop-shadow-card-hover motion-reduce:transition-none"
     >
       {/* Shaped by a squircle mask, which clips the image. The grey shows
           only until a banner has faded in, so it cannot fringe the image's
-          curved edge. A tool with no banner shows its gradient instead. */}
+          curved edge. A tool with no banner shows its gradient instead.
+          One that can't run yet, or can't run on this Mac, still opens, to
+          say so, but is dimmed; its ring isn't. */}
       <div
         className={`squircle @container relative aspect-square overflow-hidden ${
+          mark ? 'opacity-60' : ''
+        } ${
           !tool.banner
             ? 'bg-linear-to-br from-(--gradient-from) to-(--gradient-to)'
             : bannerShown
@@ -429,7 +540,10 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
           }`}
         >
           <div className="words-shade absolute inset-0 [--words-shade:0.55] @min-[150px]:[--words-shade:0.4] @min-[190px]:[--words-shade:0.25]" />
-          <p className="relative truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]">
+          <p
+            data-home-name
+            className="relative truncate text-[14px] leading-tight font-semibold tracking-[-0.01em]"
+          >
             {tool.name}
           </p>
           {/* Always three lines tall (3 x the 1.375 line height), however
@@ -448,18 +562,23 @@ function ToolRow({ tool, soon }: { tool: Tool; soon: boolean }) {
   const Icon = tool.icon;
   const why = useOutOfReach(tool);
   const mark = soon ? COMING_SOON : why?.short;
+  const titled = useCardTitle(tool.name, soon ? undefined : why?.words);
 
   return (
     <Link
       to={`/${tool.id}`}
       draggable={false}
-      title={soon ? undefined : why?.words}
+      data-home-tool={tool.id}
+      {...titled}
       className={`group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-ink/3 ${
         mark ? 'opacity-60' : ''
       }`}
     >
       <Icon size={17} className="shrink-0 text-ink-soft group-hover:text-ink" />
-      <span className="w-56 shrink-0 truncate text-[14px] font-semibold">
+      <span
+        data-home-name
+        className="w-56 shrink-0 truncate text-[14px] font-semibold"
+      >
         {tool.name}
       </span>
       <span className="min-w-0 flex-1 truncate text-[14px] text-ink-soft">
