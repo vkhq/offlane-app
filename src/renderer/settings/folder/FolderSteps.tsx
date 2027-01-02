@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
   type FormEvent,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -66,12 +67,26 @@ import { folderTrace } from './trace';
 // main shows the dialog and keeps the folder shown, so this page holds
 // only words.
 
+/** What the page was last told of the folder, and whether the toolkits were
+ *  chosen, so that Home come back to has its card, or none, from its first
+ *  frame. A card that came in only once main had answered would move the
+ *  page, whose scroll is put back before then. Main is still asked. */
+const last: { folder: FolderKnown; onboarded: boolean | null } = {
+  folder: null,
+  onboarded: null,
+};
+
 /**
- * How the folder stands, asked of main once: null until it answers, and
- * `unknown` when it can't (the core away, or no bridge outside the app).
+ * How the folder stands, asked of main once: what it was last known to be
+ * until it answers, null if it never has, and `unknown` when it can't (the
+ * core away, or no bridge outside the app).
  */
 export function useFolderKnown() {
-  const [known, setKnown] = useState<FolderKnown>(null);
+  const [known, setShown] = useState(last.folder);
+  const setKnown = useCallback((state: FolderKnown) => {
+    last.folder = state;
+    setShown(state);
+  }, []);
   useEffect(() => {
     let live = true;
     const bridge = window.offlaneFolder;
@@ -92,7 +107,7 @@ export function useFolderKnown() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [setKnown]);
   return [known, setKnown] as const;
 }
 
@@ -527,6 +542,7 @@ export function FolderSteps({
   /** Tells whoever opened the screens that they are over. */
   const told = (state: FolderKnown) => {
     folderTrace('steps.done', state ?? undefined);
+    if (state !== null) last.folder = state;
     onDone(state, said.current);
   };
   // Noted for the trace, which is off unless asked for: when the screens
@@ -674,8 +690,12 @@ const used = createFolderUsed(() => localStorage);
 export const useFolderUsedBefore = () =>
   useSyncExternalStore(used.subscribe, used.get, used.get);
 
-/** Notes that a folder is in use, as the page is told of one. */
-export const noteFolderUsed = () => used.note();
+/** Notes that a folder is in use, as the page is told of one. Home, come
+ *  back to, then doesn't start with the card that asks for one. */
+export const noteFolderUsed = () => {
+  used.note();
+  if (last.folder === 'none') last.folder = null;
+};
 
 /** Opens Settings › Offlane Folder, where a folder can be chosen at any
  *  time: the card's last line says so, as Not Now closes it for good. */
@@ -771,12 +791,16 @@ export function FolderCard({ afterGone }: { afterGone?: () => void }) {
   }, [chosen, afterGone]);
   // Read once, as Home first shows: the card is for an install past its
   // first start, which has chosen its toolkits.
-  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [onboarded, setOnboarded] = useState(last.onboarded);
   useEffect(() => {
     let live = true;
     window.downloader
       .getSettings()
-      .then((settings) => live && setOnboarded(settings.toolkitsOnboarded))
+      .then(({ toolkitsOnboarded }) => {
+        if (!live) return;
+        last.onboarded = toolkitsOnboarded;
+        setOnboarded(toolkitsOnboarded);
+      })
       .catch(() => {});
     return () => {
       live = false;
