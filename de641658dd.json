@@ -1,0 +1,14 @@
+{
+  "branch": "ci/de641658dd",
+  "commit": "8aaf20e8a65a7acad17d1e4fb547ab8e365b84c1",
+  "result": "success",
+  "time": "2026-12-12T16:41:27Z",
+  "workflows": [
+    {
+      "name": "Checks",
+      "result": "success",
+      "url": "https://github.com/vkhq/offlane-app/actions/runs/48998755902"
+    }
+  ],
+  "log": "none"
+}
