@@ -385,10 +385,11 @@ export function SettingsModal() {
         <div className="flex min-h-0 flex-1">
           <nav
             aria-label="Settings groups"
-            className="flex w-55 shrink-0 flex-col overflow-y-auto border-r border-rule pt-4 pr-4 pb-4 pl-5.5"
+            className="flex w-55 shrink-0 scroll-py-1 flex-col overflow-y-auto border-r border-rule pt-4 pr-4 pb-4 pl-5.5"
           >
-            {/* A boxed field: hairline outline, rounded corners. */}
-            <label className="flex h-7 shrink-0 items-center gap-3.5 rounded-lg border border-rule bg-canvas/60 px-2.5 text-ink-soft focus-within:border-ink-faint">
+            {/* A boxed field: hairline outline, rounded corners. Its focus ring
+                is round the box, with the icon in it. */}
+            <label className="flex h-7 shrink-0 items-center gap-3.5 rounded-lg border border-rule bg-canvas/60 px-2.5 text-ink-soft has-[input:focus-visible]:focus-ring">
               <Search size={16} className="shrink-0" />
               <input
                 type="search"

@@ -19,10 +19,11 @@ export const navRow = (selected: boolean) =>
  * The sidebar's scrolling list. It never moves its scroll by itself:
  * Chromium keeps a row in place as rows above it change, so a run moving
  * its tool to the top of Recents slid the list by a row under the person.
- * Rows that change stay where they are drawn instead.
+ * Rows that change stay where they are drawn instead. A row Tab scrolls to
+ * keeps room for its focus ring from the edge.
  */
 export const sidebarList =
-  'no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pt-3 pb-4 [overflow-anchor:none]';
+  'no-scrollbar flex min-h-0 flex-1 scroll-py-1 flex-col overflow-y-auto px-2.5 pt-3 pb-4 [overflow-anchor:none]';
 
 /** How far round the busy ring's arc reaches, as a share of the circle:
  *  the same as the tab bar's ring for work of unknown length. */

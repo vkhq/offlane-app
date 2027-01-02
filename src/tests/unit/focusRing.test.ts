@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
+import { sidebarList } from '../../renderer/components/sidebarRow';
 import { followAccent } from '../../renderer/focusRing';
 import type { AppLook } from '../../shared/appLook';
 import {
@@ -222,6 +223,46 @@ describe('the window’s parts', () => {
     assert.deepEqual(found, []);
   });
 
+  test('none marks the focus with a border of its own', () => {
+    // But the menu's search field, whose underline is its whole mark.
+    const own =
+      /(?:focus|focus-visible|focus-within|:focus-visible\]|:focus\]|:focus-within\])(?:\/[a-z]+)?:border[\w/[\].-]*/g;
+    const found = parts.flatMap((file) =>
+      [...read(file).matchAll(own)].map(([utility]) => `${file}: ${utility}`),
+    );
+    assert.deepEqual(found, [
+      'renderer/toolkit/NextSteps.tsx: focus-visible:border-accent',
+    ]);
+  });
+
+  test('an outline in another colour only ever marks what is chosen', () => {
+    // One on what has the focus would take the place of the window's ring.
+    const found = parts.flatMap((file) =>
+      [
+        ...read(file).matchAll(
+          /(?<![\w:-])outline-(?!none|hidden|offset|dashed|solid|\d|\[)[a-z][\w/-]*/g,
+        ),
+      ].map(([utility]) => `${file}: ${utility}`),
+    );
+    assert.deepEqual(found.sort(), [
+      // The word found in a PDF, the chosen colour, and the mark or the crop
+      // being moved: none of them takes the keys with it on.
+      'renderer/pdf/viewer/Find.tsx: outline-amber-500',
+      'tools/images/mark-up-image/Controls.tsx: outline-accent',
+      'tools/images/mark-up-image/Controls.tsx: outline-accent',
+      'tools/images/mark-up-image/Overlays.tsx: outline-accent',
+      'tools/images/mark-up-image/Overlays.tsx: outline-white',
+    ]);
+  });
+
+  test('a scrolling list of rows keeps room for the ring at its edges', () => {
+    assert.match(sidebarList, /(?:^| )scroll-py-1(?: |$)/);
+    assert.match(
+      read('renderer/components/SettingsModal.tsx'),
+      /aria-label="Settings groups"\s+className="[^"]*\bscroll-py-1\b/,
+    );
+  });
+
   test('none hides it, but where the focus shows another way', () => {
     /** How many times each file may take the ring away, and why. */
     const allowed: Record<string, number> = {
@@ -229,9 +270,6 @@ describe('the window’s parts', () => {
       'renderer/components/ActionsFor.tsx': 1,
       'renderer/components/HomePage.tsx': 1,
       'renderer/components/QuickSearch.tsx': 1,
-      'renderer/components/SettingsModal.tsx': 1,
-      'renderer/components/UrlInput.tsx': 1,
-      'renderer/engines/LanguageSheet.tsx': 1,
       // An underline, as a whole ring would crowd the menu's edge.
       'renderer/toolkit/NextSteps.tsx': 1,
       // Typing on a page, with the caret, and a name in a box of its own.
@@ -247,7 +285,10 @@ describe('the window’s parts', () => {
       'renderer/pdf/desk/Closer.tsx': 2,
       // The ring is on a box that stands for it: the tab, the page the arrows
       // are on, the handle, the card, or the field with the words beside it.
+      'renderer/components/SettingsModal.tsx': 1,
       'renderer/components/TabBar.tsx': 1,
+      'renderer/components/UrlInput.tsx': 1,
+      'renderer/engines/LanguageSheet.tsx': 1,
       'renderer/pdf/board/Board.tsx': 1,
       'renderer/toolkit/BeforeAfter.tsx': 1,
       'tools/video/download-video/FoundCard.tsx': 1,
@@ -272,6 +313,20 @@ describe('the window’s parts', () => {
     ]) {
       assert.match(read(file), /group-focus-visible:focus-ring/, file);
       assert.doesNotMatch(read(file), /(?<!:)\bfocus-ring\b/, file);
+    }
+  });
+
+  test('a field with an icon or words beside it has its ring round them all', () => {
+    for (const file of [
+      'renderer/components/SettingsModal.tsx',
+      'renderer/components/UrlInput.tsx',
+      'renderer/engines/LanguageSheet.tsx',
+      'renderer/pdf/desk/Panel.tsx',
+      'renderer/pdf/desk/PasswordCard.tsx',
+      'tools/pdf/crop-pdf/Screen.tsx',
+      'tools/pdf/merge-pdfs/Screen.tsx',
+    ]) {
+      assert.match(read(file), /has-\[input:focus-visible\]:focus-ring/, file);
     }
   });
 

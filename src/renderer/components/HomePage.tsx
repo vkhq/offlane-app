@@ -501,7 +501,7 @@ function ToolCard({ tool, soon }: { tool: Tool; soon: boolean }) {
       // A quarter of the row, less its share of the three 24px gaps. Under
       // the pointer, or in focus, it grows slightly and lifts on a shadow,
       // faded in from a clear one of the same shape so the filter animates.
-      // In focus it also has the browser's own ring, as the toolbar's
+      // In focus it also has the window's own ring, as the toolbar's
       // buttons do, in the card's shape, and keeps room for it from the
       // edge of the page.
       className="card-ring group w-[calc((100%-72px)/4)] shrink-0 snap-start drop-shadow-[0_12px_14px_rgb(0_0_0/0)] transition-[scale,filter] duration-300 ease-out hover:scale-[1.03] hover:drop-shadow-card-hover focus-visible:scroll-my-2 focus-visible:scale-[1.03] focus-visible:drop-shadow-card-hover motion-reduce:transition-none"

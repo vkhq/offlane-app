@@ -139,7 +139,7 @@ export function LanguageSheet({
       }
     >
       <p className="text-[13px] text-ink-soft">{languagesIntro(target.id)}</p>
-      <label className="flex h-8 shrink-0 items-center gap-2 rounded-lg border border-rule bg-canvas/60 px-2.5 text-[13px] text-ink-soft focus-within:border-ink-faint">
+      <label className="flex h-8 shrink-0 items-center gap-2 rounded-lg border border-rule bg-canvas/60 px-2.5 text-[13px] text-ink-soft has-[input:focus-visible]:focus-ring">
         <Search size={14} className="shrink-0" />
         <input
           ref={field}

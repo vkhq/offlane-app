@@ -82,7 +82,7 @@ export function TextField({
         }
       }}
       onBlur={() => finish(text)}
-      className="absolute resize-none overflow-hidden rounded-xs border-none bg-white/60 p-0 font-sans whitespace-pre outline-2 outline-accent [font-kerning:none] [font-variant-ligatures:none]"
+      className="absolute resize-none overflow-hidden rounded-xs border-none bg-white/60 p-0 font-sans whitespace-pre [font-kerning:none] [font-variant-ligatures:none]"
       style={{
         left: at[0] * zoom,
         top: at[1] * zoom,

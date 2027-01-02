@@ -57,7 +57,7 @@ export function UrlInput({
 
   return (
     <div
-      className={`flex items-center gap-2.5 bg-canvas text-ink-faint shadow-float ${className}`}
+      className={`flex items-center gap-2.5 bg-canvas text-ink-faint shadow-float has-[input:focus-visible]:focus-ring ${className}`}
     >
       <Link2 size={16} className="shrink-0 -rotate-45" />
       <input
